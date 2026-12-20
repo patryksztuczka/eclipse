@@ -1,28 +1,28 @@
-# Onionite
+# Eclipse
 
-A desktop panel for the Dark Project Onionite V2 keyboard, written in Rust with [Rune](https://github.com/anomalyco/rune). It replaces the vendor's web panel: remap any key on both layers of each of the three Profiles, set the lighting, try every key in a live test, and give each computer its own Profile, so the same keyboard types Polish letters on a Mac and on Windows without Karabiner.
+A desktop panel for Dark Project keyboards, verified on the Onionite V2, written in Rust with [Rune](https://github.com/anomalyco/rune). It replaces the vendor's web panel: remap any key on both layers of each of the three Profiles, set the lighting, try every key in a live test, and give each computer its own Profile, so the same keyboard types Polish letters on a Mac and on Windows without Karabiner.
 
 ![The Keys tab](docs/user/keys.png)
 
 ## Quickstart
 
 ```sh
-cargo run -p onionite            # open the panel; plug the keyboard in with its cable
+cargo run -p eclipse            # open the panel; plug the keyboard in with its cable
 cargo xtask setup                # once per clone: Git hooks
 cargo xtask verify               # what CI runs
 cargo xtask snap                 # pictures of every screen in target/snaps/, no keyboard needed
-cargo xtask bundle               # macOS: target/bundle/Onionite.app, for Open at login
+cargo xtask bundle               # macOS: target/bundle/Eclipse.app, for Open at login
 ```
 
-How to use it is in [docs/user/onionite.md](docs/user/onionite.md). How the repository works is in [AGENTS.md](AGENTS.md) and [docs/](docs/README.md).
+How to use it is in [docs/user/eclipse.md](docs/user/eclipse.md). How the repository works is in [AGENTS.md](AGENTS.md) and [docs/](docs/README.md).
 
 ## Layout
 
 | Path | What |
 | --- | --- |
-| `crates/onionite-protocol` | the keyboard's wire format: Requests, Replies, Keymaps, Actions, Lighting; pure and tested against recorded replies |
-| `crates/onionite-hid` | finds the keyboard and exchanges feature reports over hidapi |
-| `apps/onionite` | the Rune app: window, menu bar icon, background worker |
+| `crates/eclipse-protocol` | the keyboard's wire format: Requests, Replies, Keymaps, Actions, Lighting; pure and tested against recorded replies |
+| `crates/eclipse-hid` | finds the keyboard and exchanges feature reports over hidapi |
+| `apps/eclipse` | the Rune app: window, menu bar icon, background worker |
 | `xtask` | `cargo xtask verify`, `snap`, `setup` |
 
 ## Status

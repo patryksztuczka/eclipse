@@ -1,9 +1,0 @@
-[package]
-name = "onionite-protocol"
-description = "Commands and records of the Dark Project Onionite configuration protocol, without I/O."
-version.workspace = true
-edition.workspace = true
-publish.workspace = true
-
-[lints]
-workspace = true

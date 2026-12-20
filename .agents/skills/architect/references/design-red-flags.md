@@ -18,7 +18,7 @@ Modules named after when they run (load, validate, transform, save) repeat one r
 
 ## Pass-through method
 
-A method that forwards the same arguments to another method of the same shape. Remove it, or move the work to the module that can finish it. `onionite-hid` is not a pass-through even where it only forwards to hidapi: it keeps I/O out of `onionite-protocol` and out of the UI.
+A method that forwards the same arguments to another method of the same shape. Remove it, or move the work to the module that can finish it. `eclipse-hid` is not a pass-through even where it only forwards to hidapi: it keeps I/O out of `eclipse-protocol` and out of the UI.
 
 ## Split ownership
 
@@ -30,8 +30,8 @@ An agent copies whichever way it finds first, so both ways keep gaining callers.
 
 ## Importable internals
 
-If a caller can import a module's internals, an agent will. Rust visibility is the boundary here: a crate's modules are private, and its `lib.rs` re-exports what other crates may use, as `onionite-protocol` does. Keep an item private or `pub(crate)` until another crate needs it. Do not design around making a module `pub`.
+If a caller can import a module's internals, an agent will. Rust visibility is the boundary here: a crate's modules are private, and its `lib.rs` re-exports what other crates may use, as `eclipse-protocol` does. Keep an item private or `pub(crate)` until another crate needs it. Do not design around making a module `pub`.
 
 ## Hand-synced list
 
-Two places list the same items, and adding one means editing both. Keep one list and derive the others. If a list cannot be derived, make the build fail when they disagree. One `const` table that the others read, or a test that compares the lists, is the usual fix here. The scene names in `apps/onionite/src/main.rs` and `xtask/src/main.rs` are such a pair.
+Two places list the same items, and adding one means editing both. Keep one list and derive the others. If a list cannot be derived, make the build fail when they disagree. One `const` table that the others read, or a test that compares the lists, is the usual fix here. The scene names in `apps/eclipse/src/main.rs` and `xtask/src/main.rs` are such a pair.

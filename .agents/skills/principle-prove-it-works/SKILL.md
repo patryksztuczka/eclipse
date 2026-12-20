@@ -10,8 +10,8 @@ Unverified work has unknown correctness. Passing tests, a green `cargo check` or
 
 ## Check the real thing
 
-- **A user-visible change**: `cargo xtask snap`, then look at `target/snaps/<scene>.png`; `cargo run -p onionite -- --tree --scene <scene>` for labels and roles; `cargo run -p onionite` with the keyboard plugged in for anything that talks to it.
-- **A protocol change**: a test against the replies in `crates/onionite-protocol/tests/fixtures/`, then `cargo run -p onionite-hid --example read` on a real keyboard.
+- **A user-visible change**: `cargo xtask snap`, then look at `target/snaps/<scene>.png`; `cargo run -p eclipse -- --tree target/tree.json --scene <scene>` for labels and roles; `cargo run -p eclipse` with the keyboard plugged in for anything that talks to it.
+- **A protocol change**: a test against the replies in `crates/eclipse-protocol/tests/fixtures/`, then `cargo run -p eclipse-hid --example read` on a real keyboard.
 - **A write to the keyboard**: read the record back after the write and compare it with what you meant to store, then put back what you changed (AGENTS.md).
 - **A subagent's work**: read its diff and rerun its command. Its summary is a claim.
 

@@ -1,6 +1,6 @@
 # Keyboard glossary
 
-The words the code uses for the Onionite V2 and its configuration. Code in `crates/` and `apps/onionite` uses them as written here.
+The words the code uses for a Dark Project keyboard and its configuration. Code in `crates/` and `apps/eclipse` uses them as written here.
 
 - **Keyboard**: one connected Onionite V2 (USB vendor `0x342d`, product `0xe40f`, reported as `DPKB_ONIONITE_87_ANSI_BL`), reached through its configuration interface, the HID collection on usage page `0xFF01`.
 - **Request**: one command the app sends, a 255-byte feature report with report id 7. Its first byte is the command; `0x8x` reads, `0x0x` writes.

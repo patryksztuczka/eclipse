@@ -1,0 +1,9 @@
+[package]
+name = "eclipse-protocol"
+description = "Commands and records of the configuration protocol of Dark Project keyboards, without I/O."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

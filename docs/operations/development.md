@@ -8,21 +8,21 @@ Run `cargo xtask setup` once per clone to install the Git hooks: `commit-msg` ch
 
 ## Running the app
 
-`cargo run -p onionite` opens the panel and puts an icon in the menu bar (the notification area on Windows). Closing the window keeps the app in the menu bar; Quit in its menu, or ⌘Q, ends it. `--background` starts without a window.
+`cargo run -p eclipse` opens the panel and puts an icon in the menu bar (the notification area on Windows). Closing the window keeps the app in the menu bar; Quit in its menu, or ⌘Q, ends it. `--background` starts without a window.
 
-The app keeps its settings and the first backup of each keyboard in the platform's settings folder: `~/Library/Application Support/dev.onionite.app/` on macOS. The Profiles tab shows the backup folder on every platform. A backup is the list of replies in the fixture format, one `name hex` line each.
+The app keeps its settings and the first backup of each keyboard in the platform's settings folder: `~/Library/Application Support/dev.eclipse-panel.app/` on macOS. The Profiles tab shows the backup folder on every platform. A backup is the list of replies in the fixture format, one `name hex` line each.
 
-Errors go to `onionite.log` in the same folder, one line each with a UTC timestamp. Past 1 MB the app renames it to `onionite.old.log` and starts a new one. Headless runs (`--snap`, `--tree` and the other scene flags) write no log.
+Errors go to `eclipse.log` in the same folder, one line each with a UTC timestamp. Past 1 MB the app renames it to `eclipse.old.log` and starts a new one. Headless runs (`--snap`, `--tree` and the other scene flags) write no log.
 
-"Open at login" registers a login item that starts the app with `--background`. On Windows it is a `Run` registry value for the running executable. On macOS it needs the bundle: `cargo xtask bundle` builds `target/bundle/Onionite.app` with a LaunchAgent in `Contents/Library/LaunchAgents/`; move it to `/Applications`, open it from there, then turn the switch on. From `cargo run` the Profiles tab shows an error instead. The bundle is signed ad hoc, so macOS may ask to approve it in System Settings → General → Login Items.
+"Open at login" registers a login item that starts the app with `--background`. On Windows it is a `Run` registry value for the running executable. On macOS it needs the bundle: `cargo xtask bundle` builds `target/bundle/Eclipse.app` with a LaunchAgent in `Contents/Library/LaunchAgents/`; move it to `/Applications`, open it from there, then turn the switch on. From `cargo run` the Profiles tab shows an error instead. The bundle is signed ad hoc, so macOS may ask to approve it in System Settings → General → Login Items.
 
 ## Seeing the UI without a keyboard
 
-`cargo xtask snap` renders each scene to `target/snaps/<scene>.png` from the replies recorded in `crates/onionite-protocol/tests/fixtures/onionite-87-ansi-bl.replies`. A headless run never opens the keyboard. `cargo run -p onionite -- --tree --scene keys` prints the accessibility tree instead.
+`cargo xtask snap` renders each scene to `target/snaps/<scene>.png` from the replies recorded in `crates/eclipse-protocol/tests/fixtures/onionite-87-ansi-bl.replies`. A headless run never opens the keyboard. `cargo run -p eclipse -- --tree target/tree.json --scene keys` writes the accessibility tree of a scene to that JSON file instead.
 
 ## Reading a keyboard
 
-`cargo run -p onionite-hid --example read` prints the version, the timing, the active profile and every lighting record and keymap. It sends read commands only. To record a new fixture, copy a backup file from the settings folder.
+`cargo run -p eclipse-hid --example read` prints the version, the timing, the active profile and every lighting record and keymap. It sends read commands only. To record a new fixture, copy a backup file from the settings folder.
 
 ## The keyboard is not found
 

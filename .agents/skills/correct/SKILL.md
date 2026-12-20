@@ -9,7 +9,7 @@ A correction given in chat lasts one session. This skill moves it to the stronge
 
 ## 1. Name the rule
 
-Write the rule as one sentence a reviewer could check against a diff: "Code outside `onionite-protocol` never indexes a report; it uses the decoded `Reply`." Find the commit, diff or message where the mistake happened and keep it: it becomes the test case.
+Write the rule as one sentence a reviewer could check against a diff: "Code outside `eclipse-protocol` never indexes a report; it uses the decoded `Reply`." Find the commit, diff or message where the mistake happened and keep it: it becomes the test case.
 
 ## 2. Pick the strongest enforcer that can hold it
 

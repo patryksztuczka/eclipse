@@ -31,6 +31,28 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
+name = "eclipse"
+version = "0.1.0"
+dependencies = [
+ "eclipse-hid",
+ "eclipse-protocol",
+ "rune",
+ "rune-kit",
+]
+
+[[package]]
+name = "eclipse-hid"
+version = "0.1.0"
+dependencies = [
+ "eclipse-protocol",
+ "hidapi",
+]
+
+[[package]]
+name = "eclipse-protocol"
+version = "0.1.0"
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -89,28 +111,6 @@ name = "libc"
 version = "0.2.192"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8cccbe505377e09edd634cc071be482879f2a2c6e8503a71693da34dba924308"
-
-[[package]]
-name = "onionite"
-version = "0.1.0"
-dependencies = [
- "onionite-hid",
- "onionite-protocol",
- "rune",
- "rune-kit",
-]
-
-[[package]]
-name = "onionite-hid"
-version = "0.1.0"
-dependencies = [
- "hidapi",
- "onionite-protocol",
-]
-
-[[package]]
-name = "onionite-protocol"
-version = "0.1.0"
 
 [[package]]
 name = "pin-project-lite"

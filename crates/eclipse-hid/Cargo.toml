@@ -1,0 +1,16 @@
+[package]
+name = "eclipse-hid"
+description = "Talks to a Dark Project keyboard over HID: finds it, sends requests, reads replies."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+eclipse-protocol.workspace = true
+hidapi.workspace = true
+
+[features]
+sim = []
+
+[lints]
+workspace = true

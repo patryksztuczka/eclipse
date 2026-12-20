@@ -18,7 +18,7 @@ Line counts and "clean architecture" are proxies. These two are the thing.
 - Inline a wrapper with one caller and a trait with no second implementation.
 - A layer that repeats the methods and arguments of the one below adds hops and hides nothing. Remove it, or give it a decision to own.
 - Prefer a small interface that hides a real decision over a wide one that makes callers learn the implementation anyway.
-- `onionite-hid` between the app and hidapi is not a pass-through layer. It keeps I/O out of `onionite-protocol` and the UI, so the protocol is tested from recorded replies.
+- `eclipse-hid` between the app and hidapi is not a pass-through layer. It keeps I/O out of `eclipse-protocol` and the UI, so the protocol is tested from recorded replies.
 
 ## Cut state
 

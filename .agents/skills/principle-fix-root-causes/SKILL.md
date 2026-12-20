@@ -10,7 +10,7 @@ The symptom is where a wrong state became visible. The root cause is the first p
 
 ## How
 
-1. Reproduce first, on the surface where the bug shows: the panel with `cargo run -p onionite` and the keyboard plugged in, a scene through `cargo xtask snap` or `cargo run -p onionite -- --tree --scene <scene>`, what the keyboard stores through `cargo run -p onionite-hid --example read`. A unit test proves a branch, not that the bug is gone.
+1. Reproduce first, on the surface where the bug shows: the panel with `cargo run -p eclipse` and the keyboard plugged in, a scene through `cargo xtask snap` or `cargo run -p eclipse -- --tree target/tree.json --scene <scene>`, what the keyboard stores through `cargo run -p eclipse-hid --example read`. A unit test proves a branch, not that the bug is gone.
 2. Ask "why" at each step until the answer is a wrong decision in the code, not a consequence of an earlier one.
 3. When stuck, look at the real state: the Reply bytes in a backup file or from the `read` example, the decoded value, the `State` the view drew from. Do not guess.
 4. Decide whether the state that triggered the symptom is legitimate.

@@ -1,6 +1,6 @@
 # Protocol
 
-What the code in `crates/onionite-protocol` cannot show. Everything here comes from the vendor's web panel (software.darkproject.eu). Transport, Commands in use and Traps are checked against firmware 20.28 and used by the code. [Known from the vendor's panel, not yet checked](#known-from-the-vendors-panel-not-yet-checked) is read from the vendor's JavaScript only, and no keyboard has confirmed it.
+What the code in `crates/eclipse-protocol` cannot show. Everything here comes from the vendor's web panel (software.darkproject.eu). Transport, Commands in use and Traps are checked against firmware 20.28 and used by the code. [Known from the vendor's panel, not yet checked](#known-from-the-vendors-panel-not-yet-checked) is read from the vendor's JavaScript only, and no keyboard has confirmed it.
 
 ## Keyboard family
 
@@ -18,7 +18,7 @@ The vendor's panel drives about 25 models with one class, `CommonKeyboardSeries`
 
 ## Transport
 
-- Requests go out as feature reports with report id 7 and 255 bytes of payload, on the `0xFF01` collection (interface 2). The answer is read back with a get-feature report; the keyboard needs about 20 ms, and `onionite-hid` retries six times, 40 ms apart.
+- Requests go out as feature reports with report id 7 and 255 bytes of payload, on the `0xFF01` collection (interface 2). The answer is read back with a get-feature report; the keyboard needs about 20 ms, and `eclipse-hid` retries six times, 40 ms apart.
 - Opening this collection on macOS needs no Input Monitoring permission. The `0xFF00` collection sends an input report `0xF1` when the active profile changes, but reading it would need that permission, so the app polls the active profile every 700 ms instead.
 - A reply's byte *n* is the write payload's byte *n − 1*: a read returns the record shifted by one behind the echoed command.
 

@@ -13,10 +13,10 @@ Open a todo list with the six steps.
 
 Reproduce on the surface where the bug shows:
 
-- the panel: `cargo run -p onionite` with the keyboard plugged in, then use it;
-- a screen that shows the bug without a keyboard: `cargo xtask snap` and a look at `target/snaps/<scene>.png`, or `cargo run -p onionite -- --tree --scene <scene>`;
-- what the keyboard stores: `cargo run -p onionite-hid --example read`, which only reads;
-- decoding or encoding: a test in `crates/onionite-protocol/tests/` against the fixture replies, or against a backup file from the keyboard that shows the bug.
+- the panel: `cargo run -p eclipse` with the keyboard plugged in, then use it;
+- a screen that shows the bug without a keyboard: `cargo xtask snap` and a look at `target/snaps/<scene>.png`, or `cargo run -p eclipse -- --tree target/tree.json --scene <scene>`;
+- what the keyboard stores: `cargo run -p eclipse-hid --example read`, which only reads;
+- decoding or encoding: a test in `crates/eclipse-protocol/tests/` against the fixture replies, or against a backup file from the keyboard that shows the bug.
 
 Ask the user to reproduce only after you drove the surface as far as it goes, and say exactly what you could not reach. If it does not fire, tighten the conditions, synthesise the trigger or print the Reply bytes until it does. No repro, no fix.
 

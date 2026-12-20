@@ -1,7 +1,14 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const SCENES: [&str; 5] = ["keys", "fn-layer", "lighting", "profiles", "searching"];
+const SCENES: [&str; 6] = [
+    "keys",
+    "fn-layer",
+    "lighting",
+    "profiles",
+    "searching",
+    "unavailable",
+];
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -142,7 +149,7 @@ fn snap(root: &Path) -> Result<(), String> {
         cargo(
             root,
             &[
-                "run", "-q", "-p", "onionite", "--", "--snap", &file, "--scene", scene,
+                "run", "-q", "-p", "eclipse", "--", "--snap", &file, "--scene", scene,
             ],
         )?;
     }
@@ -150,7 +157,7 @@ fn snap(root: &Path) -> Result<(), String> {
     Ok(())
 }
 
-const APP_ID: &str = "dev.onionite.app";
+const APP_ID: &str = "dev.eclipse-panel.app";
 
 fn info_plist(version: &str) -> String {
     format!(
@@ -159,9 +166,9 @@ fn info_plist(version: &str) -> String {
 <plist version="1.0">
 <dict>
     <key>CFBundleIdentifier</key><string>{APP_ID}</string>
-    <key>CFBundleName</key><string>Onionite</string>
-    <key>CFBundleDisplayName</key><string>Onionite</string>
-    <key>CFBundleExecutable</key><string>onionite</string>
+    <key>CFBundleName</key><string>Eclipse</string>
+    <key>CFBundleDisplayName</key><string>Eclipse</string>
+    <key>CFBundleExecutable</key><string>eclipse</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>{version}</string>
     <key>CFBundleVersion</key><string>{version}</string>
@@ -180,10 +187,10 @@ fn agent_plist() -> String {
 <plist version="1.0">
 <dict>
     <key>Label</key><string>{APP_ID}.agent</string>
-    <key>BundleProgram</key><string>Contents/MacOS/onionite</string>
+    <key>BundleProgram</key><string>Contents/MacOS/eclipse</string>
     <key>ProgramArguments</key>
     <array>
-        <string>Contents/MacOS/onionite</string>
+        <string>Contents/MacOS/eclipse</string>
         <string>--background</string>
     </array>
     <key>AssociatedBundleIdentifiers</key><string>{APP_ID}</string>
@@ -196,10 +203,10 @@ fn agent_plist() -> String {
 
 fn bundle(root: &Path) -> Result<(), String> {
     if !cfg!(target_os = "macos") {
-        return Err("bundle builds a macOS .app; on other platforms run target/release/onionite".to_owned());
+        return Err("bundle builds a macOS .app; on other platforms run target/release/eclipse".to_owned());
     }
-    cargo(root, &["build", "--release", "--locked", "-p", "onionite"])?;
-    let app = root.join("target").join("bundle").join("Onionite.app");
+    cargo(root, &["build", "--release", "--locked", "-p", "eclipse"])?;
+    let app = root.join("target").join("bundle").join("Eclipse.app");
     let contents = app.join("Contents");
     if app.exists() {
         std::fs::remove_dir_all(&app).map_err(|e| e.to_string())?;
@@ -217,9 +224,9 @@ fn bundle(root: &Path) -> Result<(), String> {
             .join(format!("{APP_ID}.agent.plist")),
         agent_plist(),
     )?;
-    let binary = contents.join("MacOS").join("onionite");
+    let binary = contents.join("MacOS").join("eclipse");
     std::fs::create_dir_all(contents.join("MacOS")).map_err(|e| e.to_string())?;
-    std::fs::copy(root.join("target/release/onionite"), &binary).map_err(|e| e.to_string())?;
+    std::fs::copy(root.join("target/release/eclipse"), &binary).map_err(|e| e.to_string())?;
     let signed = Command::new("codesign")
         .args(["--force", "--deep", "--sign", "-"])
         .arg(&app)

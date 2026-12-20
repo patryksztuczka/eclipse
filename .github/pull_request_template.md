@@ -24,5 +24,5 @@ next to anything you could not run, and say why. Example:
 
 $ cargo xtask verify
 test result: ok. 13 passed; 0 failed
-$ cargo run -p onionite-hid --example read: firmware 20.28, active Profile 3
+$ cargo run -p eclipse-hid --example read: firmware 20.28, active Profile 3
 -->

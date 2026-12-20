@@ -8,11 +8,11 @@ description: Fix a measured slowness against a baseline. Capture and vet a basel
 You own the measurement. Tie every fix to a number; do not read the source instead of measuring. For sustained work on one metric over many attempts, use the `playbook-hillclimb` skill instead.
 
 1. **Capture a baseline** on the surface where the slowness shows, and vet it with the `benchmark-checklist` skill (read `.agents/skills/benchmark-checklist/SKILL.md`):
-   - talking to the keyboard: repeated runs of `cargo run --release -p onionite-hid --example read` under `time`, or timings around each Request in `onionite-hid`, on a real keyboard;
-   - decoding or encoding: a test or a small benchmark over the fixture replies in `crates/onionite-protocol/tests/fixtures/`, in a `--release` build;
-   - the app: `cargo run --release -p onionite` with a sampling profiler attached, and CPU per process while it sits in the menu bar.
+   - talking to the keyboard: repeated runs of `cargo run --release -p eclipse-hid --example read` under `time`, or timings around each Request in `eclipse-hid`, on a real keyboard;
+   - decoding or encoding: a test or a small benchmark over the fixture replies in `crates/eclipse-protocol/tests/fixtures/`, in a `--release` build;
+   - the app: `cargo run --release -p eclipse` with a sampling profiler attached, and CPU per process while it sits in the menu bar.
 
-   The keyboard needs about 20 ms per Reply and `onionite-hid` retries up to six times, 40 ms apart, so a read is bound by the keyboard long before the app's own code. Say which side each number measures, and which firmware it ran on.
+   The keyboard needs about 20 ms per Reply and `eclipse-hid` retries up to six times, 40 ms apart, so a read is bound by the keyboard long before the app's own code. Say which side each number measures, and which firmware it ran on.
 
 2. **Ground the hypotheses** in the profile and the code, not in a guess. Try the fixes in this order and stop at the first that meets the target:
    1. Don't do it: drop work whose result nothing uses.

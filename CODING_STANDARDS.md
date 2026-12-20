@@ -2,8 +2,8 @@
 
 The rules code in this repository is written and reviewed against. Each has one home; this file only points to it.
 
-- **Rust**: the `[workspace.lints]` table in [Cargo.toml](Cargo.toml) is the checked part: no `unsafe`, `clippy::all` denied, no `unwrap`, no `todo!`, no ignored `#[must_use]`. `rustfmt.toml` sets the format. Errors are typed enums at a crate's edge (`onionite_hid::Error`, `onionite_protocol::ReplyError`); the app reports them in the UI, not with a panic.
-- **Protocol**: `onionite-protocol` stays pure: no I/O, no threads, no clocks. Bytes are decoded once, at the edge, into the glossary's types (`Action`, `Keymap`, `Lighting`), and the rest of the code never indexes a report.
+- **Rust**: the `[workspace.lints]` table in [Cargo.toml](Cargo.toml) is the checked part: no `unsafe`, `clippy::all` denied, no `unwrap`, no `todo!`, no ignored `#[must_use]`. `rustfmt.toml` sets the format. Errors are typed enums at a crate's edge (`eclipse_hid::Error`, `eclipse_protocol::ReplyError`); the app reports them in the UI, not with a panic.
+- **Protocol**: `eclipse-protocol` stays pure: no I/O, no threads, no clocks. Bytes are decoded once, at the edge, into the glossary's types (`Action`, `Keymap`, `Lighting`), and the rest of the code never indexes a report.
 - **UI**: views are functions of `State`; a click changes `State` through a method in `model.rs`, which hands keyboard work to the worker in `device.rs`. Colours come from `theme.rs`.
 - **Domain language and boundaries**: the [Context Map](CONTEXT-MAP.md) and the [Keyboard glossary](docs/internals/keyboard/GLOSSARY.md). Changing the model follows the [`domain-modeling` skill](.agents/skills/domain-modeling/SKILL.md).
 - **Engineering principles**: the `principle-*` skills in [`.agents/skills/`](.agents/skills), one rule each. Cite one by name in a review finding.

@@ -4,7 +4,7 @@ This file is the repo law for agents and contributors: what the project is for, 
 
 ## Project thesis
 
-Onionite is a desktop panel for the Dark Project Onionite V2 keyboard that replaces the vendor's web panel. It remaps keys on both layers of each Profile, sets the lighting, and lets one keyboard move between a Windows PC and a Mac without Karabiner: each computer gets a Profile, and the app selects it when the keyboard connects. It talks to the keyboard directly over HID, and everything it changes is stored on the keyboard.
+Eclipse is a desktop panel for Dark Project keyboards of the vendor's common family, and it replaces the vendor's web panel. It is verified on the Onionite V2. It remaps keys on both layers of each Profile, sets the lighting, and lets one keyboard move between a Windows PC and a Mac without Karabiner: each computer gets a Profile, and the app selects it when the keyboard connects. It talks to the keyboard directly over HID, and everything it changes is stored on the keyboard.
 
 It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](https://github.com/anomalyco/rune) app with a menu bar icon ([root ADR 0001](docs/internals/system/adr/0001-a-native-rust-app-on-rune.md)).
 
@@ -12,7 +12,7 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 
 - The keyboard is real hardware that belongs to the owner. Never add a Request for the bootloader, a firmware write or a factory reset ([Keyboard ADR 0001](docs/internals/keyboard/adr/0001-never-send-commands-that-can-brick-the-keyboard.md)). When you test against a connected keyboard, read; write only what the task asks for, and put back what you changed.
 - Read [CONTEXT-MAP.md](CONTEXT-MAP.md) and the [Keyboard glossary](docs/internals/keyboard/GLOSSARY.md) before naming anything. Code uses the glossary's words.
-- Protocol knowledge is code in `crates/onionite-protocol` with a test against the recorded replies in `tests/fixtures/`. A byte offset that is not in a test is a guess.
+- Protocol knowledge is code in `crates/eclipse-protocol` with a test against the recorded replies in `tests/fixtures/`. A byte offset that is not in a test is a guess.
 - Before using a Rune API you have not seen in this repo, read it at the pinned revision: `~/.cargo/git/checkouts/rune-*/<rev>/docs/api-index.md` lists every builder, and `examples/` shows them in use. Do not invent APIs.
 - No prose comments in code. A workaround for someone else's bug keeps a `VENDOR:` comment ([root ADR 0004](docs/internals/system/adr/0004-keep-only-comments-about-other-peoples-defects.md)).
 - A new version replaces the old one in the same change: no `V2`, no re-export kept for compatibility (the `principle-no-shims` skill).
@@ -24,32 +24,32 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 
 | Command | Does |
 | --- | --- |
-| `cargo run -p onionite` | opens the panel; it finds the keyboard within a second of it being plugged in |
-| `cargo run -p onionite -- --background` | starts in the menu bar without a window, as the login item does |
-| `cargo run -p onionite-hid --example read` | prints everything the keyboard stores; reads only |
+| `cargo run -p eclipse` | opens the panel; it finds the keyboard within a second of it being plugged in |
+| `cargo run -p eclipse -- --background` | starts in the menu bar without a window, as the login item does |
+| `cargo run -p eclipse-hid --example read` | prints everything the keyboard stores; reads only |
 | `cargo xtask verify` | `cargo fmt --check`, the comment check, `cargo clippy -D warnings` and `cargo test`: the same steps as CI. The pre-push hook runs it |
 | `cargo xtask snap` | renders every UI scene from the recorded replies to `target/snaps/*.png`, without a window or a keyboard |
 | `cargo xtask comments` | fails on a prose comment |
 | `cargo xtask setup` | installs the `commit-msg` and `pre-push` Git hooks |
-| `cargo xtask bundle` | macOS: a release build packed as `target/bundle/Onionite.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
-| `cargo run -p onionite -- --tree --scene keys` | prints the accessibility tree of a scene, for checking keys, labels and roles |
+| `cargo xtask bundle` | macOS: a release build packed as `target/bundle/Eclipse.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
+| `cargo run -p eclipse -- --tree target/tree.json --scene keys` | writes the accessibility tree of a scene to `target/tree.json`, for checking keys, labels and roles |
 
-The scenes are `keys`, `fn-layer`, `lighting`, `profiles` and `searching` (`apps/onionite/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
+The scenes are `keys`, `fn-layer`, `lighting`, `profiles`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
 
 ## Where things go
 
 | You are adding | It goes in |
 | --- | --- |
-| a command, a record layout or an Action kind | `crates/onionite-protocol/src/`, with a test in `tests/` against the fixture replies |
-| how the app reaches the keyboard | `crates/onionite-hid` |
-| talking to the keyboard from the app | a `Command` in `apps/onionite/src/device.rs`, run on the worker thread; the UI never calls hidapi |
-| app state and what a click changes | `apps/onionite/src/model.rs` |
-| a screen or a control | `apps/onionite/src/view/`; shared controls in `view/widgets.rs`, colours in `theme.rs` |
-| a preset keymap change | `apps/onionite/src/presets.rs` |
-| a setting kept on this computer | `apps/onionite/src/settings.rs`, stored with `rune::prefs` |
-| the menu bar icon and menu | `apps/onionite/src/tray.rs` |
-| starting at login | `apps/onionite/src/login.rs`, and the bundle in `xtask` |
-| a UI state worth a picture | a scene in `apps/onionite/src/main.rs` and its name in `xtask/src/main.rs` |
+| a command, a record layout or an Action kind | `crates/eclipse-protocol/src/`, with a test in `tests/` against the fixture replies |
+| how the app reaches the keyboard | `crates/eclipse-hid` |
+| talking to the keyboard from the app | a `Command` in `apps/eclipse/src/device.rs`, run on the worker thread; the UI never calls hidapi |
+| app state and what a click changes | `apps/eclipse/src/model.rs` |
+| a screen or a control | `apps/eclipse/src/view/`; shared controls in `view/widgets.rs`, colours in `theme.rs` |
+| a preset keymap change | `apps/eclipse/src/presets.rs` |
+| a setting kept on this computer | `apps/eclipse/src/settings.rs`, stored with `rune::prefs` |
+| the menu bar icon and menu | `apps/eclipse/src/tray.rs` |
+| starting at login | `apps/eclipse/src/login.rs`, and the bundle in `xtask` |
+| a UI state worth a picture | a scene in `apps/eclipse/src/main.rs` and its name in `xtask/src/main.rs` |
 | a repository task | a subcommand in `xtask/src/main.rs` |
 | a term | the [Keyboard glossary](docs/internals/keyboard/GLOSSARY.md) |
 | a decision worth remembering | an ADR (the `domain-modeling` skill) |

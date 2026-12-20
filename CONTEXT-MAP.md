@@ -2,7 +2,7 @@
 
 ## Contexts
 
-- [Keyboard](./docs/internals/keyboard/GLOSSARY.md): owns everything the Onionite V2 stores and how to read and write it: Profiles, Layers, Keymaps, Actions and Lighting records. The app's own settings (Roles, Auto switch, the login item) use its words but live on the computer, not the keyboard.
+- [Keyboard](./docs/internals/keyboard/GLOSSARY.md): owns everything a Dark Project keyboard of the common family stores and how to read and write it: Profiles, Layers, Keymaps, Actions and Lighting records. The app's own settings (Roles, Auto switch, the login item) use its words but live on the computer, not the keyboard.
 
 There is one context. A second one would earn its place with words of its own, such as macros or another keyboard model.
 
@@ -10,5 +10,5 @@ There is one context. A second one would earn its place with words of its own, s
 
 | Context | Docs | Code | ADRs cited as |
 | --- | --- | --- | --- |
-| Keyboard | [docs/internals/keyboard](./docs/internals/keyboard) | `crates/onionite-protocol`, `crates/onionite-hid`, `apps/onionite` | Keyboard ADR |
+| Keyboard | [docs/internals/keyboard](./docs/internals/keyboard) | `crates/eclipse-protocol`, `crates/eclipse-hid`, `apps/eclipse` | Keyboard ADR |
 | none (system-wide) | [docs/internals/system](./docs/internals/system) | `xtask`, `.github` | root ADR |

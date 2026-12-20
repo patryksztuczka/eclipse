@@ -2,9 +2,9 @@
 
 Find what you need by who you are.
 
-## I use Onionite
+## I use Eclipse
 
-- [Using Onionite](user/onionite.md): remap keys, the Mac layout, profiles for each computer, lighting, and the live test
+- [Using Eclipse](user/eclipse.md): remap keys, the Mac layout, profiles for each computer, lighting, and the live test
 
 ## I build or run it
 
@@ -38,7 +38,7 @@ Every piece of knowledge has one home, and every other mention links to it. If t
 | Protocol facts the code cannot show | [`internals/keyboard/protocol.md`](internals/keyboard/protocol.md) |
 | Why a decision was made and what it cost | an ADR in `internals/keyboard/adr/` or `internals/system/adr/` |
 | Commands, where code goes, what to ask first | [`AGENTS.md`](../AGENTS.md) |
-| How a user does something | [`user/onionite.md`](user/onionite.md) |
+| How a user does something | [`user/eclipse.md`](user/eclipse.md) |
 | How to build, run and check it | `operations/`; the [README](../README.md) keeps the quickstart |
 | A workaround for a defect in software we do not own | a `VENDOR:` comment at the workaround |
 | What the code does, and what a test proves | the code: its names, types and tests |

@@ -24,7 +24,7 @@ Build and sharpen the project's domain model while you design. This skill is the
         └── <module>.md       ← a module file: decisions and traps the code does not show
 ```
 
-There is one context, Keyboard. Its code is `crates/onionite-protocol`, `crates/onionite-hid` and `apps/onionite`; `CONTEXT-MAP.md` lists where each context's code lives. Create files lazily, only when you have something to write. A context with no `adr/` folder gets one with its first ADR.
+There is one context, Keyboard. Its code is `crates/eclipse-protocol`, `crates/eclipse-hid` and `apps/eclipse`; `CONTEXT-MAP.md` lists where each context's code lives. Create files lazily, only when you have something to write. A context with no `adr/` folder gets one with its first ADR.
 
 ## During the session
 
