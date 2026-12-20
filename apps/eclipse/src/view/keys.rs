@@ -133,7 +133,7 @@ fn below(s: &State, p: Palette) -> El {
         .children(restore)
         .children(
             current
-                .and_then(labels::note)
+                .and_then(|a| labels::note(a, role))
                 .map(|note| text(note).key("note").font(BODY).color(p.warn).wrap()),
         )
         .child(pick(s, p, slot, current, role))
@@ -259,7 +259,7 @@ fn group_tabs(s: &State, p: Palette) -> El {
 
 fn choices(s: &State, p: Palette, slot: usize, current: Option<Action>, role: Role) -> El {
     row().key("choices").w_full().gap(8.0).flex_wrap().children(
-        labels::choices(s.group)
+        labels::choices(s.group, role)
             .into_iter()
             .enumerate()
             .map(|(i, action)| {

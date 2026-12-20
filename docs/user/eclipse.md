@@ -18,6 +18,8 @@ Open the **Keys** tab and click a key on the picture. Below it, in large type, i
 
 To find something without going through the groups, type in **Search any key…** (⌘F, or Ctrl+F on Windows). It looks in every group at once: "up" finds ↑ Up, Page Up, Volume up and Scroll up. Click a result to give it to the key. The × clears the search.
 
+On a profile with the Mac layout, Media also offers **Brightness down** and **Brightness up**, the screen brightness a Mac keyboard has on F1 and F2. The key sends F14 or F15, which macOS reads as display brightness. It changes the built-in display and Apple displays; other monitors do not follow it. To put them where a Mac has them, give F1 and F2 on the base layer Brightness down and up, and keep F1 and F2 on the Fn layer.
+
 A key that differs from the factory layout is drawn as a white key. **Restore to** under the name puts the selected key back.
 
 The picture names modifiers the way the Profile's computer does: Win and Alt on a Profile marked **Windows**, ⌘ Cmd and ⌥ Opt on one marked **Mac**. A Profile with no mark uses the names of the computer Eclipse runs on.

@@ -392,7 +392,7 @@ fn keycap(s: &State, board: Board, cap: Cap, slot: usize, held: bool, connected:
         .role("button")
         .label(format!("{}: {name}", physical_label(cap.id)))
         .checked(selected)
-        .help(match action.and_then(labels::note) {
+        .help(match action.and_then(|a| labels::note(a, role)) {
             Some(note) => format!("{name}. {note}"),
             None => name,
         })
@@ -403,7 +403,7 @@ fn keycap(s: &State, board: Board, cap: Cap, slot: usize, held: bool, connected:
                 Some(slot)
             };
             if let Some(action) = s.action(slot) {
-                s.group = labels::group_of(action);
+                s.group = labels::group_of(action, s.role_shown());
             }
         }))
 }

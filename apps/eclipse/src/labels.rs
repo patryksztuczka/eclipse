@@ -5,7 +5,21 @@ use eclipse_protocol::{
 use crate::model::Group;
 use crate::settings::Role;
 
+const BRIGHTNESS_DOWN: u8 = 0x69;
+const BRIGHTNESS_UP: u8 = 0x6a;
+
+fn brightness(code: u8, role: Role) -> Option<(&'static str, &'static str)> {
+    match (code, role) {
+        (BRIGHTNESS_DOWN, Role::Mac) => Some(("☀ −", "Brightness down")),
+        (BRIGHTNESS_UP, Role::Mac) => Some(("☀ +", "Brightness up")),
+        _ => None,
+    }
+}
+
 fn usage_cap(code: u8, role: Role) -> String {
+    if let Some((cap, _)) = brightness(code, role) {
+        return cap.to_owned();
+    }
     let mac = role == Role::Mac;
     let short = match code {
         0x28 => "Enter",
@@ -124,7 +138,10 @@ pub fn describe(action: Action, role: Role) -> String {
             0x51 => "↓ Down".into(),
             0x52 => "↑ Up".into(),
             0xe0..=0xe7 => modifier_name(code, role),
-            _ => usage_by_code(code).map_or_else(|| format!("Key {code:#04x}"), |u| u.label.into()),
+            _ => match brightness(code, role) {
+                Some((_, name)) => name.into(),
+                None => usage_by_code(code).map_or_else(|| format!("Key {code:#04x}"), |u| u.label.into()),
+            },
         },
         Action::Combo { mods, usage } => {
             format!(
@@ -151,8 +168,11 @@ pub fn describe(action: Action, role: Role) -> String {
     }
 }
 
-pub fn note(action: Action) -> Option<&'static str> {
+pub fn note(action: Action, role: Role) -> Option<&'static str> {
     Some(match action {
+        Action::Key(code) if brightness(code, role).is_some() => {
+            "Sends F14 or F15, which macOS reads as display brightness. It dims the built-in display and Apple displays; other monitors do not follow it."
+        }
         Action::Firmware(FirmwareCode::FN) => {
             "The keyboard handles Fn itself and never tells the computer, so the live test cannot see it on its own."
         }
@@ -169,7 +189,7 @@ pub fn note(action: Action) -> Option<&'static str> {
     })
 }
 
-pub fn choices(group: Group) -> Vec<Action> {
+pub fn choices(group: Group, role: Role) -> Vec<Action> {
     let keys = |range: std::ops::RangeInclusive<u8>| {
         USAGES
             .iter()
@@ -187,8 +207,16 @@ pub fn choices(group: Group) -> Vec<Action> {
             .chain(keys(0x49..=0x52))
             .chain(keys(0x65..=0x65))
             .collect(),
-        Group::Function => keys(0x3a..=0x48).chain(keys(0x68..=0x73)).collect(),
-        Group::Media => ConsumerCode::KNOWN.into_iter().map(Action::Consumer).collect(),
+        Group::Function => keys(0x3a..=0x48)
+            .chain(keys(0x68..=0x73))
+            .filter(|a| !matches!(a, Action::Key(code) if brightness(*code, role).is_some()))
+            .collect(),
+        Group::Media => [BRIGHTNESS_DOWN, BRIGHTNESS_UP]
+            .into_iter()
+            .filter(|code| brightness(*code, role).is_some())
+            .map(Action::Key)
+            .chain(ConsumerCode::KNOWN.into_iter().map(Action::Consumer))
+            .collect(),
         Group::Mouse => MouseButton::KNOWN.into_iter().map(Action::Mouse).collect(),
         Group::Special => vec![
             Action::Disabled,
@@ -201,10 +229,10 @@ pub fn choices(group: Group) -> Vec<Action> {
     }
 }
 
-pub fn group_of(action: Action) -> Group {
+pub fn group_of(action: Action, role: Role) -> Group {
     Group::ALL
         .into_iter()
-        .find(|g| choices(*g).contains(&action))
+        .find(|g| choices(*g, role).contains(&action))
         .unwrap_or(Group::Special)
 }
 
@@ -218,6 +246,7 @@ pub fn choice(action: Action, role: Role) -> String {
             )
         }
         Action::Key(0x4f..=0x52) => describe(action, role),
+        Action::Key(code) if brightness(code, role).is_some() => describe(action, role),
         Action::Key(_) | Action::Consumer(_) => {
             let cap = cap(action, role);
             if cap.is_empty() {
@@ -238,7 +267,7 @@ pub fn search(query: &str, role: Role) -> Vec<(Group, Vec<Action>)> {
     Group::ALL
         .into_iter()
         .map(|group| {
-            let found = choices(group)
+            let found = choices(group, role)
                 .into_iter()
                 .filter(|a| {
                     choice(*a, role).to_lowercase().contains(&query)
@@ -258,9 +287,9 @@ mod tests {
     #[test]
     fn every_group_offers_something_and_letters_cover_the_alphabet() {
         for group in Group::ALL {
-            assert!(!choices(group).is_empty(), "{group:?}");
+            assert!(!choices(group, Role::Windows).is_empty(), "{group:?}");
         }
-        let letters = choices(Group::Letters);
+        let letters = choices(Group::Letters, Role::Windows);
         assert!(letters.contains(&Action::Key(0x04)) && letters.contains(&Action::Key(0x1d)));
     }
 
@@ -302,7 +331,7 @@ mod tests {
             names(&search("up", Role::Mac)),
             vec![
                 (Group::Navigation, vec!["PgUp".to_owned(), "↑ Up".to_owned()]),
-                (Group::Media, vec!["Vol +".to_owned()]),
+                (Group::Media, vec!["Brightness up".to_owned(), "Vol +".to_owned()]),
                 (Group::Mouse, vec!["Scroll up".to_owned()]),
             ]
         );
@@ -333,16 +362,30 @@ mod tests {
 
     #[test]
     fn every_choice_is_found_under_its_own_name() {
-        for group in Group::ALL {
-            for action in choices(group) {
-                let found = search(&choice(action, Role::Windows), Role::Windows);
-                assert!(
-                    found
-                        .iter()
-                        .any(|(g, actions)| *g == group && actions.contains(&action)),
-                    "{action:?}"
-                );
+        for role in [Role::Windows, Role::Mac] {
+            for group in Group::ALL {
+                for action in choices(group, role) {
+                    let found = search(&choice(action, role), role);
+                    assert!(
+                        found
+                            .iter()
+                            .any(|(g, actions)| *g == group && actions.contains(&action)),
+                        "{action:?}"
+                    );
+                }
             }
         }
+    }
+
+    #[test]
+    fn a_mac_profile_offers_display_brightness_as_media_and_a_windows_profile_keeps_f14() {
+        let down = Action::Key(BRIGHTNESS_DOWN);
+        assert_eq!(group_of(down, Role::Mac), Group::Media);
+        assert_eq!(choice(down, Role::Mac), "Brightness down");
+        assert_eq!(cap(Action::Key(BRIGHTNESS_UP), Role::Mac), "☀ +");
+        assert!(!choices(Group::Function, Role::Mac).contains(&down));
+        assert_eq!(group_of(down, Role::Windows), Group::Function);
+        assert_eq!(choice(down, Role::Windows), "F14");
+        assert!(note(down, Role::Mac).is_some() && note(down, Role::Windows).is_none());
     }
 }
