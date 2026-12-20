@@ -22,7 +22,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .focusable(true)
         .focus_on_press()
         .on_physical_input(crate::tester::on_input)
-        .child(header(s, p))
+        .child(header(s, p, cx.titlebar_inset()))
         .child(
             col()
                 .key("page")
@@ -49,12 +49,13 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         )
 }
 
-fn header(s: &State, p: Palette) -> El {
+fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
     row()
         .key("header")
         .w_full()
         .h(64.0)
         .px(28.0)
+        .pl(28.0_f32.max(traffic_lights + 16.0))
         .gap(20.0)
         .items_center()
         .fill(p.panel)
