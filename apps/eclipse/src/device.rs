@@ -459,7 +459,7 @@ mod tests {
 
     use super::*;
     use crate::model::{PerKey, Tab};
-    use crate::settings::Settings;
+    use crate::settings::{Role, Settings};
 
     const WAIT: Duration = Duration::from_secs(5);
 
@@ -562,6 +562,7 @@ mod tests {
     fn auto_switch_selects_the_profile_of_this_computer_on_connect() {
         let mut settings = Settings::memory();
         settings.set_auto_switch(true);
+        settings.set_role(profile(3), Some(Role::of_this_computer()));
         let target = settings.target().get();
         assert!(target.is_some());
         assert_ne!(target, fixture_snapshot().active);
@@ -897,6 +898,7 @@ mod tests {
     fn auto_switch_leaves_an_unchecked_model_on_its_profile() {
         let mut settings = Settings::memory();
         settings.set_auto_switch(true);
+        settings.set_role(profile(3), Some(Role::of_this_computer()));
         assert_ne!(settings.target().get(), fixture_snapshot().active);
         let rig = Rig::start_as(UNCHECKED, settings.target(), None);
         assert_eq!(rig.connection().active, fixture_snapshot().active);
@@ -912,9 +914,9 @@ mod tests {
             .flatten()
             .unwrap_or_else(|| panic!("the keyboard is plugged in"));
         keyboard
-            .send(&Request::SelectProfile(profile(2)))
+            .send(&Request::SelectProfile(profile(1)))
             .unwrap_or_else(|e| panic!("select: {e}"));
-        assert!(matches!(rig.next(), Event::ActiveProfile(Some(p)) if p == profile(2)));
+        assert!(matches!(rig.next(), Event::ActiveProfile(Some(p)) if p == profile(1)));
     }
 
     #[test]

@@ -100,7 +100,7 @@ impl Reply {
     }
 
     pub fn active_profile(&self) -> Option<Profile> {
-        Profile::from_index(self.bytes[1])
+        Profile::new(self.bytes[1])
     }
 
     pub fn keymap(&self) -> Keymap {
@@ -117,7 +117,7 @@ impl Reply {
 
     pub(crate) fn with_active_profile(&self, profile: Profile) -> Reply {
         let mut bytes = self.bytes;
-        bytes[1] = profile.index_byte();
+        bytes[1] = profile.number();
         Reply { bytes }
     }
 

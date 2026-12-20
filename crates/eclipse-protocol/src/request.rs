@@ -17,20 +17,12 @@ impl Profile {
         (1..=3).contains(&number).then_some(Self(number))
     }
 
-    pub fn from_index(index: u8) -> Option<Self> {
-        Self::new(index.checked_add(1)?)
-    }
-
     pub fn number(self) -> u8 {
         self.0
     }
 
     pub fn index(self) -> usize {
         usize::from(self.0 - 1)
-    }
-
-    pub(crate) fn index_byte(self) -> u8 {
-        self.0 - 1
     }
 }
 
@@ -171,8 +163,6 @@ mod tests {
     fn profiles_are_numbered_one_to_three() {
         assert_eq!(Profile::new(0), None);
         assert_eq!(Profile::new(4), None);
-        assert_eq!(Profile::from_index(2).map(Profile::number), Some(3));
-        assert_eq!(Profile::from_index(255), None);
     }
 
     #[test]

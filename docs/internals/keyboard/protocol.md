@@ -26,7 +26,7 @@ The vendor's panel drives about 25 models with one class, `CommonKeyboardSeries`
 
 | Command | Request | Reply |
 | --- | --- | --- |
-| `0x81` | active profile | byte 1: profile index, 0-based |
+| `0x81` | active profile | byte 1: profile number, 1 to 3, as `0x01` sends it |
 | `0x82 p` | settings of profile *p*: lighting, debounce and more | the record, written back with `0x02` |
 | `0x83 p l` | keymap of profile *p*, layer *l* (1 base, 2 Fn) | 248 keymap bytes from byte 7 |
 | `0x88` | version | vendor, product, firmware at bytes 9, 11 and 13 |
