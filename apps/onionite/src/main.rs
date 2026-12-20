@@ -51,6 +51,12 @@ fn on_key(_: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
+fn focus_the_tester(_: &mut State, focused: bool, tx: &mut Tx) {
+    if focused {
+        tx.focus(view::widgets::ROOT, false);
+    }
+}
+
 fn connected(s: &mut State) {
     s.link = Link::Connected;
     s.snapshot = device::snapshot_from(&device::parse_replies(FIXTURE));
@@ -114,7 +120,7 @@ fn main() {
         min_size: Some((1080.0, 720.0)),
         ..AppSpec::new("Onionite", (1120.0, 860.0), init, view::view)
     };
-    let mut app = App::new(spec).keep_running();
+    let mut app = App::new(spec).keep_running().on_focus(focus_the_tester);
     if std::env::args().any(|a| a == "--background") {
         app = app.windowless();
     }

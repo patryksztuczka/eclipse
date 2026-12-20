@@ -11,13 +11,16 @@ use crate::model::{Link, Saving, State, Tab};
 use crate::theme::{Palette, palette};
 use widgets::{BODY, HERO, SMALL};
 
-pub fn view(s: &State, _: &mut Cx<State>) -> El {
+pub fn view(s: &State, cx: &mut Cx<State>) -> El {
+    cx.keyboard_focus_only();
     let p = palette();
     col()
-        .key("window")
+        .key(widgets::ROOT)
         .w_full()
         .h_full()
         .fill(p.bg)
+        .focusable(true)
+        .focus_on_press()
         .on_physical_input(crate::tester::on_input)
         .child(header(s, p))
         .child(

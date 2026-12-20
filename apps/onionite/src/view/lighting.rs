@@ -202,12 +202,12 @@ fn controls(l: &Lighting, p: Palette) -> El {
                             .radius(15.0)
                             .fill(rgb(color))
                             .border(if on { 3.0 } else { 1.0 }, if on { p.text } else { p.line })
-                            .on_press(move |s: &mut State| {
+                            .on_press(crate::view::widgets::press(move |s: &mut State| {
                                 change(s, |l| {
                                     l.rainbow = false;
                                     l.color = color;
                                 })
-                            })
+                            }))
                     })),
             );
     }

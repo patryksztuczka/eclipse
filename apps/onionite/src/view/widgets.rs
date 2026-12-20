@@ -1,4 +1,4 @@
-use rune::{El, TextStyle, col, el, row, text};
+use rune::{El, TextStyle, Tx, col, el, row, text};
 
 use crate::model::State;
 use crate::theme::Palette;
@@ -9,6 +9,15 @@ pub const STRONG: TextStyle = TextStyle::new(13.0, 600.0);
 pub const HEADING: TextStyle = TextStyle::new(15.0, 650.0);
 pub const HERO: TextStyle = TextStyle::new(22.0, 700.0);
 pub const OVERLINE: TextStyle = TextStyle::new(10.5, 650.0);
+pub const ROOT: &str = "window";
+
+pub fn press(f: impl Fn(&mut State) + 'static) -> impl Fn(&mut State, &mut Tx) + 'static {
+    move |s: &mut State, tx: &mut Tx| {
+        f(s);
+        tx.focus(ROOT, false);
+    }
+}
+
 pub const MONO: TextStyle = TextStyle::new(12.0, 500.0).mono();
 
 pub fn chip(
@@ -32,7 +41,7 @@ pub fn chip(
         .border(1.0, if on { p.accent } else { p.line })
         .hover_border(if on { p.accent } else { p.cap_edge })
         .hover_fill(if on { p.accent_soft } else { p.cap_hover })
-        .on_press(f)
+        .on_press(press(f))
         .child(
             text(label)
                 .font(SMALL)
@@ -59,7 +68,7 @@ pub fn button(
         .fill(if primary { p.accent } else { p.raised })
         .border(1.0, if primary { p.accent } else { p.line })
         .hover_fill(if primary { p.accent_text } else { p.cap_hover })
-        .on_press(f)
+        .on_press(press(f))
         .child(
             text(label)
                 .font(STRONG)
@@ -91,7 +100,7 @@ pub fn segmented(key: &str, items: Vec<Segment>, p: Palette) -> El {
                 .fill(if on { p.raised } else { p.panel })
                 .border(1.0, if on { p.line } else { p.panel })
                 .hover_fill(p.raised)
-                .on_press(move |s: &mut State| f(s))
+                .on_press(press(move |s: &mut State| f(s)))
                 .child(text(label).font(SMALL).color(if on { p.text } else { p.muted }))
         }))
 }
@@ -103,7 +112,7 @@ pub fn toggle(key: &str, on: bool, p: Palette, f: impl Fn(&mut State) + 'static)
         .size(40.0, 24.0)
         .radius(12.0)
         .fill(if on { p.accent } else { p.line })
-        .on_press(f)
+        .on_press(press(f))
         .child(
             el().key("knob")
                 .absolute(if on { 19.0 } else { 3.0 }, 3.0)

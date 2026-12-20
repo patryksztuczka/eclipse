@@ -204,7 +204,7 @@ fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: b
         .label(format!("{}: {name}", physical_label(cap.id)))
         .checked(selected)
         .help(name)
-        .on_press(move |s: &mut State| {
+        .on_press(crate::view::widgets::press(move |s: &mut State| {
             s.selected = if s.selected == Some(slot) {
                 None
             } else {
@@ -213,7 +213,7 @@ fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: b
             if let Some(action) = s.action(slot) {
                 s.group = crate::view::keys::group_of(action);
             }
-        })
+        }))
         .padding(7.0)
         .child(
             text(legend)
