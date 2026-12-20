@@ -3,6 +3,7 @@ mod factory;
 mod keymap;
 mod layout;
 mod lighting;
+mod profile_settings;
 mod recording;
 mod reply;
 mod request;
@@ -13,7 +14,8 @@ pub use action::{Action, ConsumerCode, FirmwareCode, Mods, MouseButton, ProfileC
 pub use factory::factory_keymap;
 pub use keymap::{KEYMAP_BYTES, Keymap, SLOTS};
 pub use layout::{KEYS, PhysicalKey, key_by_id, key_in_slot};
-pub use lighting::{Direction, Effect, Lighting, LightingRecord, MAX_LEVEL, Rgb};
+pub use lighting::{Direction, Effect, Lighting, MAX_LEVEL, Rgb};
+pub use profile_settings::ProfileSettings;
 pub use recording::{Recording, RecordingError};
 pub use reply::{DeviceVersion, Reply, ReplyError, Timing};
 pub use request::{Layer, PAYLOAD_LEN, Profile, Request};

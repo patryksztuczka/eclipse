@@ -1,5 +1,5 @@
 use crate::keymap::Keymap;
-use crate::lighting::LightingRecord;
+use crate::profile_settings::ProfileSettings;
 use crate::recording::Recording;
 use crate::reply::Reply;
 use crate::request::{Layer, Profile, Request};
@@ -8,7 +8,7 @@ use crate::request::{Layer, Profile, Request};
 pub struct Simulator {
     recorded: Recording,
     active: Profile,
-    lighting: [LightingRecord; 3],
+    settings: [ProfileSettings; 3],
     keymaps: [[Keymap; 2]; 3],
 }
 
@@ -18,10 +18,10 @@ impl Simulator {
         let active = read(Request::ReadActiveProfile)?.active_profile()?;
         read(Request::ReadVersion)?;
         read(Request::ReadTiming)?;
-        let lighting = Profile::ALL.map(|p| read(Request::ReadLighting(p)).map(|r| r.lighting_record()));
+        let settings = Profile::ALL.map(|p| read(Request::ReadSettings(p)).map(|r| r.profile_settings()));
         let keymaps =
             Profile::ALL.map(|p| Layer::ALL.map(|l| read(Request::ReadKeymap(p, l)).map(|r| r.keymap())));
-        let [Some(l1), Some(l2), Some(l3)] = lighting else {
+        let [Some(s1), Some(s2), Some(s3)] = settings else {
             return None;
         };
         let [[Some(b1), Some(f1)], [Some(b2), Some(f2)], [Some(b3), Some(f3)]] = keymaps else {
@@ -30,7 +30,7 @@ impl Simulator {
         Some(Simulator {
             recorded: recording.clone(),
             active,
-            lighting: [l1, l2, l3],
+            settings: [s1, s2, s3],
             keymaps: [[b1, f1], [b2, f2], [b3, f3]],
         })
     }
@@ -44,8 +44,8 @@ impl Simulator {
         match request {
             Request::ReadVersion | Request::ReadTiming => recorded(),
             Request::ReadActiveProfile => recorded().with_active_profile(self.active),
-            Request::ReadLighting(profile) => {
-                Reply::echo(request, self.lighting[profile.index()].write_payload())
+            Request::ReadSettings(profile) => {
+                Reply::echo(request, self.settings[profile.index()].write_payload())
             }
             Request::ReadKeymap(profile, layer) => {
                 recorded().with_keymap(&self.keymaps[profile.index()][side(*layer)])
@@ -54,9 +54,9 @@ impl Simulator {
                 self.active = *profile;
                 Reply::echo(request, request.encode())
             }
-            Request::WriteLighting(record) => {
-                if let Some(profile) = Profile::new(record.profile_number()) {
-                    self.lighting[profile.index()] = (**record).clone();
+            Request::WriteSettings(settings) => {
+                if let Some(profile) = Profile::new(settings.profile_number()) {
+                    self.settings[profile.index()] = (**settings).clone();
                 }
                 Reply::echo(request, request.encode())
             }

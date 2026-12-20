@@ -27,12 +27,12 @@ The vendor's panel drives about 25 models with one class, `CommonKeyboardSeries`
 | Command | Request | Reply |
 | --- | --- | --- |
 | `0x81` | active profile | byte 1: profile index, 0-based |
-| `0x82 p` | lighting record of profile *p* | the record, written back with `0x02` |
+| `0x82 p` | settings of profile *p*: lighting, debounce and more | the record, written back with `0x02` |
 | `0x83 p l` | keymap of profile *p*, layer *l* (1 base, 2 Fn) | 248 keymap bytes from byte 7 |
 | `0x88` | version | vendor, product, firmware at bytes 9, 11 and 13 |
 | `0x8B` | timing | byte 1 sleep minutes, byte 2 debounce ms |
 | `0x01 p` | select profile *p* | |
-| `0x02` | write a lighting record | |
+| `0x02` | write a profile's settings | |
 | `0x03 p l` | write a keymap | |
 
 A command moves here from the unchecked table below when the code decodes it and a test checks it against recorded replies. The app never sends `0x30`, `0x32` or `0x01 0xFF` ([Keyboard ADR 0001](adr/0001-never-send-commands-that-can-brick-the-keyboard.md)).
@@ -73,11 +73,11 @@ Offsets in `[n]` count the payload from the command byte, without the report id.
 
 - The colours form a 512-byte array. For LED index *i*, red is at `[i]`, green at `[96 + i]`, blue at `[192 + i]`. The vendor maps each key to an LED index per model.
 - Chunk 1 carries bytes 0..191, all red and green. Chunk 2 carries bytes 192..383, blue and then zeros.
-- Byte 52 of the lighting record picks the slot: 1..5 when the Effect is Per-key (14), else 0. Each profile can keep five per-key designs.
+- Byte 52 of the profile settings picks the slot: 1..5 when the Effect is Per-key (14), else 0. Each profile can keep five per-key designs.
 
-### Lighting record bytes the app does not read yet
+### Profile settings bytes the app does not read yet
 
-Offsets in the lighting record (`0x82` / `0x02`):
+Offsets in the profile settings (`0x82` / `0x02`):
 
 - `[7]`: polling rate, an index into 0, 125, 250, 500 and 1000 Hz.
 - `[87]`: input latency, an index into 0, 2, 8 and 12.

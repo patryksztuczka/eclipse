@@ -27,8 +27,8 @@ fn main() -> ExitCode {
         );
         for profile in Profile::ALL {
             let lighting = keyboard
-                .send(&Request::ReadLighting(profile))?
-                .lighting_record()
+                .send(&Request::ReadSettings(profile))?
+                .profile_settings()
                 .lighting();
             println!("profile {}: {:?}", profile.number(), lighting);
             for layer in Layer::ALL {

@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use eclipse_protocol::{
-    Action, Keymap, Layer, LightingRecord, Profile, Recording, Request, Timing, factory_keymap,
+    Action, Keymap, Layer, Profile, ProfileSettings, Recording, Request, Timing, factory_keymap,
 };
 use rune::{AppHandle, Tray};
 
@@ -20,7 +20,7 @@ pub enum Link {
 pub struct ProfileState {
     pub base: Keymap,
     pub fn_layer: Keymap,
-    pub lighting: LightingRecord,
+    pub settings: ProfileSettings,
 }
 
 impl ProfileState {
@@ -54,7 +54,7 @@ impl Snapshot {
             Some(ProfileState {
                 base: read(Request::ReadKeymap(profile, Layer::Base))?.keymap(),
                 fn_layer: read(Request::ReadKeymap(profile, Layer::Fn))?.keymap(),
-                lighting: read(Request::ReadLighting(profile))?.lighting_record(),
+                settings: read(Request::ReadSettings(profile))?.profile_settings(),
             })
         });
         let [Some(p1), Some(p2), Some(p3)] = profiles else {
@@ -225,14 +225,14 @@ impl State {
         }
     }
 
-    pub fn write_lighting(&mut self, profile: Profile, record: LightingRecord) {
+    pub fn write_settings(&mut self, profile: Profile, settings: ProfileSettings) {
         let Some(snapshot) = self.snapshot.as_mut() else {
             return;
         };
-        snapshot.profile_mut(profile).lighting = record.clone();
+        snapshot.profile_mut(profile).settings = settings.clone();
         if let Some(worker) = &self.worker {
             self.saving = Saving::Writing;
-            worker.write_lighting(profile, record);
+            worker.write_settings(profile, settings);
         }
     }
 
@@ -272,9 +272,11 @@ impl State {
                 }
                 self.saving = problem.map_or(Saving::Saved, Saving::Failed);
             }
-            Event::LightingStored { profile, record, .. } => {
+            Event::SettingsStored {
+                profile, settings, ..
+            } => {
                 if let Some(snapshot) = self.snapshot.as_mut() {
-                    snapshot.profile_mut(profile).lighting = record;
+                    snapshot.profile_mut(profile).settings = settings;
                 }
                 self.saving = problem.map_or(Saving::Saved, Saving::Failed);
             }
@@ -321,16 +323,16 @@ mod tests {
     fn lighting_the_keyboard_did_not_keep_is_not_saved() {
         let mut s = state();
         s.apply(Event::Connected(fixture_snapshot()));
-        let record = fixture_snapshot().profile(FIRST_PROFILE).lighting.clone();
-        s.apply(Event::LightingStored {
+        let settings = fixture_snapshot().profile(FIRST_PROFILE).settings.clone();
+        s.apply(Event::SettingsStored {
             profile: FIRST_PROFILE,
-            record: record.clone(),
+            settings: settings.clone(),
             verified: true,
         });
         assert_eq!(s.saving, Saving::Saved);
-        s.apply(Event::LightingStored {
+        s.apply(Event::SettingsStored {
             profile: FIRST_PROFILE,
-            record,
+            settings,
             verified: false,
         });
         assert!(matches!(s.saving, Saving::Failed(_)));

@@ -12,7 +12,7 @@ Validate where data enters the system. Inside, trust the types. Validation scatt
 
 | Edge                      | Where it is parsed                                                                                                                  |
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| HID reports               | `Reply::from_report` and `Reply::answering` in `eclipse-protocol`, then `Keymap`, `Action` and `LightingRecord`; hidapi failures become `eclipse_hid::Error` |
+| HID reports               | `Reply::from_report` and `Reply::answering` in `eclipse-protocol`, then `Keymap`, `Action` and `ProfileSettings`; hidapi failures become `eclipse_hid::Error` |
 | settings on this computer | `apps/eclipse/src/settings.rs` reads `rune::prefs` into `Role` and booleans once, at load                                           |
 | backup files              | `write_backup` in `apps/eclipse/src/device.rs` writes Replies in the fixture format; code that reads one decodes it into `Reply`    |
 

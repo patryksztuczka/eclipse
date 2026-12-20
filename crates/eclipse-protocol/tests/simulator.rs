@@ -85,20 +85,20 @@ fn selecting_a_profile_makes_it_active() {
 #[test]
 fn written_lighting_is_read_back_as_the_payload_behind_the_echo() {
     let mut simulator = simulator();
-    let read = Request::ReadLighting(profile(2));
-    let record = ask(&mut simulator, &read).lighting_record();
+    let read = Request::ReadSettings(profile(2));
+    let settings = ask(&mut simulator, &read).profile_settings();
     let solid = Lighting {
         effect: Effect::SOLID,
         rainbow: false,
         color: Rgb::new(10, 20, 30),
         direction: None,
-        ..record.lighting()
+        ..settings.lighting()
     };
-    let written = record.with_lighting(&solid, 5);
-    ask(&mut simulator, &Request::WriteLighting(Box::new(written.clone())));
+    let written = settings.with_lighting(&solid, 5);
+    ask(&mut simulator, &Request::WriteSettings(Box::new(written.clone())));
     let stored = ask(&mut simulator, &read);
     let mut expected = written.write_payload();
     expected[0] = 0x82;
     assert_eq!(stored.as_bytes(), &expected);
-    assert_eq!(stored.lighting_record().lighting(), solid);
+    assert_eq!(stored.profile_settings().lighting(), solid);
 }

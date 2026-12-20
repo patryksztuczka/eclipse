@@ -19,16 +19,16 @@ const SWATCHES: [(&str, Rgb); 9] = [
 
 fn change(s: &mut State, f: impl Fn(&mut Lighting)) {
     let Some(snapshot) = &s.snapshot else { return };
-    let record = snapshot.profile(s.editing).lighting.clone();
+    let settings = snapshot.profile(s.editing).settings.clone();
     let debounce = snapshot.timing.debounce_ms;
-    let mut lighting = record.lighting();
+    let mut lighting = settings.lighting();
     f(&mut lighting);
     let directions = lighting.effect.directions();
     if lighting.direction.is_none_or(|d| !directions.contains(&d)) {
         lighting.direction = directions.first().copied();
     }
     let profile = s.editing;
-    s.write_lighting(profile, record.with_lighting(&lighting, debounce));
+    s.write_settings(profile, settings.with_lighting(&lighting, debounce));
 }
 
 fn rgb(c: Rgb) -> rune::Color {
@@ -39,7 +39,7 @@ pub fn view(s: &State, p: Palette) -> El {
     let Some(snapshot) = &s.snapshot else {
         return col().key("lighting");
     };
-    let l = snapshot.profile(s.editing).lighting.lighting();
+    let l = snapshot.profile(s.editing).settings.lighting();
     col()
         .key("lighting")
         .w_full()

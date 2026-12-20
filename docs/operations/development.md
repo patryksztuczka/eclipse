@@ -22,7 +22,7 @@ Errors go to `eclipse.log` in the same folder, one line each with a UTC timestam
 
 ## Reading a keyboard
 
-`cargo run -p eclipse-hid --example read` prints the version, the timing, the active profile and every lighting record and keymap. It sends read commands only. To record a new fixture, copy a backup file from the settings folder.
+`cargo run -p eclipse-hid --example read` prints the version, the timing, the active profile and the settings and keymaps of every Profile. It sends read commands only. To record a new fixture, copy a backup file from the settings folder.
 
 ## The keyboard is not found
 

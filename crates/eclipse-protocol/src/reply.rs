@@ -2,7 +2,7 @@ use std::fmt;
 
 use crate::REPORT_ID;
 use crate::keymap::{KEYMAP_BYTES, Keymap};
-use crate::lighting::LightingRecord;
+use crate::profile_settings::ProfileSettings;
 use crate::request::{PAYLOAD_LEN, Profile, Request};
 
 pub(crate) const KEYMAP_START: usize = 7;
@@ -84,7 +84,7 @@ impl Reply {
         let sent = request.encode();
         let target = match request {
             Request::ReadKeymap(..) | Request::WriteKeymap(..) => Some([sent[1], sent[2]]),
-            Request::ReadLighting(_) => Some([sent[1], 0]),
+            Request::ReadSettings(_) => Some([sent[1], 0]),
             _ => None,
         };
         if let Some(expected) = target {
@@ -122,8 +122,8 @@ impl Reply {
         Reply { bytes }
     }
 
-    pub fn lighting_record(&self) -> LightingRecord {
-        LightingRecord::from_reply(self.bytes)
+    pub fn profile_settings(&self) -> ProfileSettings {
+        ProfileSettings::from_reply(self.bytes)
     }
 
     pub fn version(&self) -> DeviceVersion {

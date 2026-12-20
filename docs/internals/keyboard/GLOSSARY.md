@@ -13,7 +13,8 @@ The words the code uses for a Dark Project keyboard and its configuration. Code 
 - **Action**: what a Slot does: a key (a HID usage), a combo (modifiers plus a usage), a media key, a mouse button, a profile step, a macro, a firmware function, or nothing.
 - **Firmware function**: an Action the keyboard performs itself, such as Fn, the Windows mode and the Mac mode. The app shows unknown ones by number.
 - **Factory keymap**: what a Layer holds out of the box. Keys that differ from it are marked in the panel.
-- **Lighting record**: the per-Profile record that holds the Effect, brightness, speed, direction, colour, and the debounce time, which the app writes back unchanged.
+- **Profile settings**: the per-Profile record that holds the Lighting, the debounce time and settings the app does not read yet, such as the polling rate and input latency. The app writes the parts it does not change back as it read them.
+- **Lighting**: the Effect, brightness, speed, direction and colour of one Profile, the part of its Profile settings the Lighting tab edits.
 - **Effect**: one of the fifteen lighting animations, from Wave to Per-key.
 - **Mac layout**: the panel's preset that swaps the left Alt and Windows keys in one Profile ([Keyboard ADR 0002](adr/0002-a-mac-layout-in-a-profile-not-the-firmware-mac-mode.md)).
 - **Role**: the computer a Profile is for, Windows or Mac, kept on this computer only. Each Role belongs to at most one Profile.

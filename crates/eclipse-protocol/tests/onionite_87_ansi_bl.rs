@@ -94,9 +94,9 @@ fn remapping_one_key_changes_only_its_slot() {
 
 #[test]
 fn lighting_reads_effect_levels_and_colors() {
-    let record = reply("p3", &Request::ReadLighting(profile(3))).lighting_record();
+    let settings = reply("p3", &Request::ReadSettings(profile(3))).profile_settings();
     assert_eq!(
-        record.lighting(),
+        settings.lighting(),
         Lighting {
             effect: Effect::WAVE,
             brightness: 4,
@@ -110,8 +110,8 @@ fn lighting_reads_effect_levels_and_colors() {
 
 #[test]
 fn rewriting_unchanged_lighting_keeps_every_byte() {
-    let record = reply("p1", &Request::ReadLighting(profile(1))).lighting_record();
-    let rewritten = record.with_lighting(&record.lighting(), 5);
+    let settings = reply("p1", &Request::ReadSettings(profile(1))).profile_settings();
+    let rewritten = settings.with_lighting(&settings.lighting(), 5);
     let mut expected = recorded("p1").as_bytes().to_vec();
     expected[0] = 0x02;
     assert_eq!(rewritten.write_payload().to_vec(), expected);
@@ -119,15 +119,15 @@ fn rewriting_unchanged_lighting_keeps_every_byte() {
 
 #[test]
 fn choosing_a_solid_color_turns_rainbow_off_for_that_effect() {
-    let record = reply("p3", &Request::ReadLighting(profile(3))).lighting_record();
+    let settings = reply("p3", &Request::ReadSettings(profile(3))).profile_settings();
     let solid = Lighting {
         effect: Effect::SOLID,
         rainbow: false,
         color: Rgb::new(10, 20, 30),
         direction: None,
-        ..record.lighting()
+        ..settings.lighting()
     };
-    let written = record.with_lighting(&solid, 5);
+    let written = settings.with_lighting(&solid, 5);
     assert_eq!(written.lighting(), solid);
 }
 

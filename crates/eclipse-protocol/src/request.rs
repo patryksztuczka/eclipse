@@ -1,5 +1,5 @@
 use crate::keymap::{KEYMAP_BYTES, Keymap};
-use crate::lighting::LightingRecord;
+use crate::profile_settings::ProfileSettings;
 use crate::reply::KEYMAP_START;
 
 pub const PAYLOAD_LEN: usize = 255;
@@ -53,10 +53,10 @@ pub enum Request {
     ReadActiveProfile,
     ReadVersion,
     ReadTiming,
-    ReadLighting(Profile),
+    ReadSettings(Profile),
     ReadKeymap(Profile, Layer),
     SelectProfile(Profile),
-    WriteLighting(Box<LightingRecord>),
+    WriteSettings(Box<ProfileSettings>),
     WriteKeymap(Profile, Layer, Box<Keymap>),
 }
 
@@ -64,12 +64,12 @@ impl Request {
     pub fn command(&self) -> u8 {
         match self {
             Request::ReadActiveProfile => 0x81,
-            Request::ReadLighting(_) => 0x82,
+            Request::ReadSettings(_) => 0x82,
             Request::ReadKeymap(..) => 0x83,
             Request::ReadVersion => 0x88,
             Request::ReadTiming => 0x8b,
             Request::SelectProfile(_) => 0x01,
-            Request::WriteLighting(_) => 0x02,
+            Request::WriteSettings(_) => 0x02,
             Request::WriteKeymap(..) => 0x03,
         }
     }
@@ -83,15 +83,15 @@ impl Request {
         payload[0] = self.command();
         match self {
             Request::ReadActiveProfile | Request::ReadVersion | Request::ReadTiming => {}
-            Request::ReadLighting(profile) | Request::SelectProfile(profile) => {
+            Request::ReadSettings(profile) | Request::SelectProfile(profile) => {
                 payload[1] = profile.number();
             }
             Request::ReadKeymap(profile, layer) => {
                 payload[1] = profile.number();
                 payload[2] = layer.wire();
             }
-            Request::WriteLighting(record) => {
-                payload = record.write_payload();
+            Request::WriteSettings(settings) => {
+                payload = settings.write_payload();
             }
             Request::WriteKeymap(profile, layer, keymap) => {
                 payload[1] = profile.number();

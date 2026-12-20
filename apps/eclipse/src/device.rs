@@ -4,7 +4,7 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use eclipse_hid::{Bus, Error, Port, Transport};
-use eclipse_protocol::{Keymap, Layer, LightingRecord, Profile, Recording, Request};
+use eclipse_protocol::{Keymap, Layer, Profile, ProfileSettings, Recording, Request};
 use rune::AppHandle;
 
 use crate::model::{Snapshot, State};
@@ -15,7 +15,7 @@ const TICK: Duration = Duration::from_millis(700);
 #[derive(Debug)]
 enum Command {
     WriteKeymap(Profile, Layer, Box<Keymap>),
-    WriteLighting(Profile, Box<LightingRecord>),
+    WriteSettings(Profile, Box<ProfileSettings>),
     Select(Profile),
 }
 
@@ -34,9 +34,9 @@ pub enum Event {
         keymap: Keymap,
         verified: bool,
     },
-    LightingStored {
+    SettingsStored {
         profile: Profile,
-        record: LightingRecord,
+        settings: ProfileSettings,
         verified: bool,
     },
 }
@@ -61,7 +61,7 @@ impl Event {
                     Layer::Fn => "Fn",
                 }
             )),
-            Event::LightingStored {
+            Event::SettingsStored {
                 profile,
                 verified: false,
                 ..
@@ -84,8 +84,8 @@ impl Worker {
         self.send(Command::WriteKeymap(profile, layer, Box::new(keymap)));
     }
 
-    pub fn write_lighting(&self, profile: Profile, record: LightingRecord) {
-        self.send(Command::WriteLighting(profile, Box::new(record)));
+    pub fn write_settings(&self, profile: Profile, settings: ProfileSettings) {
+        self.send(Command::WriteSettings(profile, Box::new(settings)));
     }
 
     pub fn select(&self, profile: Profile) {
@@ -267,13 +267,13 @@ fn handle<T: Transport>(
                 verified,
             });
         }
-        Command::WriteLighting(profile, record) => {
-            keyboard.send(&Request::WriteLighting(record.clone()))?;
-            let stored = keyboard.send(&Request::ReadLighting(profile))?.lighting_record();
-            let verified = stored.lighting() == record.lighting();
-            report(Event::LightingStored {
+        Command::WriteSettings(profile, settings) => {
+            keyboard.send(&Request::WriteSettings(settings.clone()))?;
+            let stored = keyboard.send(&Request::ReadSettings(profile))?.profile_settings();
+            let verified = stored.lighting() == settings.lighting();
+            report(Event::SettingsStored {
                 profile,
-                record: stored,
+                settings: stored,
                 verified,
             });
         }
@@ -304,7 +304,7 @@ fn coalesce(first: Command, rx: &Receiver<Command>) -> Vec<Command> {
 fn same_target(a: &Command, b: &Command) -> bool {
     match (a, b) {
         (Command::WriteKeymap(p1, l1, _), Command::WriteKeymap(p2, l2, _)) => p1 == p2 && l1 == l2,
-        (Command::WriteLighting(p1, _), Command::WriteLighting(p2, _)) => p1 == p2,
+        (Command::WriteSettings(p1, _), Command::WriteSettings(p2, _)) => p1 == p2,
         (Command::Select(_), Command::Select(_)) => true,
         _ => false,
     }
@@ -465,29 +465,29 @@ mod tests {
         }
     }
 
-    fn solid(n: u8) -> (LightingRecord, Lighting) {
-        let record = fixture_snapshot().profile(profile(n)).lighting.clone();
+    fn solid(n: u8) -> (ProfileSettings, Lighting) {
+        let settings = fixture_snapshot().profile(profile(n)).settings.clone();
         let solid = Lighting {
             effect: Effect::SOLID,
             rainbow: false,
             color: Rgb::new(10, 20, 30),
             direction: None,
-            ..record.lighting()
+            ..settings.lighting()
         };
-        (record.with_lighting(&solid, 5), solid)
+        (settings.with_lighting(&solid, 5), solid)
     }
 
     #[test]
     fn written_lighting_is_read_back_and_verified() {
         let rig = Rig::connected();
-        let (record, solid) = solid(3);
-        rig.worker.write_lighting(profile(3), record);
+        let (settings, solid) = solid(3);
+        rig.worker.write_settings(profile(3), settings);
         match rig.next() {
-            Event::LightingStored {
+            Event::SettingsStored {
                 profile: p,
-                record,
+                settings,
                 verified: true,
-            } if p == profile(3) => assert_eq!(record.lighting(), solid),
+            } if p == profile(3) => assert_eq!(settings.lighting(), solid),
             other => panic!("expected verified lighting, got {other:?}"),
         }
     }
@@ -496,14 +496,14 @@ mod tests {
     fn a_lighting_write_the_keyboard_ignores_is_reported_unverified() {
         let rig = Rig::connected();
         rig.port.ignore_next_write();
-        let (record, _) = solid(1);
-        rig.worker.write_lighting(profile(1), record);
+        let (settings, _) = solid(1);
+        rig.worker.write_settings(profile(1), settings);
         match rig.next() {
-            Event::LightingStored {
-                record,
+            Event::SettingsStored {
+                settings,
                 verified: false,
                 ..
-            } => assert_eq!(record, fixture_snapshot().profile(profile(1)).lighting),
+            } => assert_eq!(settings, fixture_snapshot().profile(profile(1)).settings),
             other => panic!("expected unverified lighting, got {other:?}"),
         }
     }

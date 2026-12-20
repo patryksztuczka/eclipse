@@ -19,7 +19,7 @@ Keep a test that catches the first edit and survives the second. Rewrite or dele
 
 ## In this repo
 
-- Drive the code through its public seam: `Reply::from_report` and `answering`, `Request::encode`, `Keymap`, `LightingRecord`, a method on `State` or `Settings`. Derive the expected value from the requirement or from what the keyboard recorded, not from a run of the code.
+- Drive the code through its public seam: `Reply::from_report` and `answering`, `Request::encode`, `Keymap`, `ProfileSettings`, a method on `State` or `Settings`. Derive the expected value from the requirement or from what the keyboard recorded, not from a run of the code.
 - Assert the error variant callers branch on (`ReplyError::WrongEcho`), not the message text no caller reads.
 - Protocol tests decode the replies recorded from a real keyboard in `crates/eclipse-protocol/tests/fixtures/`, not bytes the test made up, wherever a recorded reply exists. The bytes a Request encodes are behavior, because the keyboard reads them. Settings tests use `Settings::memory()` in place of the prefs file.
 - When the promise is "never does X", pair the test with a case where X happens, so the test shows it can see X.

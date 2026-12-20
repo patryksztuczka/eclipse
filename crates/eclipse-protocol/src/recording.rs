@@ -37,7 +37,7 @@ impl Recording {
         ];
         for profile in Profile::ALL {
             let n = profile.number();
-            reads.push((format!("p{n}"), Request::ReadLighting(profile)));
+            reads.push((format!("p{n}"), Request::ReadSettings(profile)));
             reads.push((format!("p{n}k1"), Request::ReadKeymap(profile, Layer::Base)));
             reads.push((format!("p{n}k2"), Request::ReadKeymap(profile, Layer::Fn)));
         }
