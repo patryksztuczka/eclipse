@@ -9,7 +9,7 @@ use crate::view::widgets::{self, BODY, HEADING, SMALL};
 
 pub fn view(s: &State, p: Palette) -> El {
     let Some(snapshot) = &s.snapshot else {
-        return col().key("profiles").child(crate::view::waiting(s, p));
+        return col().key("profiles");
     };
     col()
         .key("profiles")

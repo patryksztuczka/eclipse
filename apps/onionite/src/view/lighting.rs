@@ -37,7 +37,7 @@ fn rgb(c: Rgb) -> rune::Color {
 
 pub fn view(s: &State, p: Palette) -> El {
     let Some(snapshot) = &s.snapshot else {
-        return col().key("lighting").child(crate::view::waiting(s, p));
+        return col().key("lighting");
     };
     let l = snapshot.profile(s.editing).lighting.lighting();
     col()

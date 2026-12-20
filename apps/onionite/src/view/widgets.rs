@@ -7,6 +7,7 @@ pub const SMALL: TextStyle = TextStyle::new(11.5, 500.0);
 pub const BODY: TextStyle = TextStyle::new(13.0, 400.0);
 pub const STRONG: TextStyle = TextStyle::new(13.0, 600.0);
 pub const HEADING: TextStyle = TextStyle::new(15.0, 650.0);
+pub const TITLE: TextStyle = TextStyle::new(18.0, 650.0);
 pub const HERO: TextStyle = TextStyle::new(22.0, 700.0);
 pub const OVERLINE: TextStyle = TextStyle::new(10.5, 650.0);
 pub const ROOT: &str = "window";

@@ -107,14 +107,19 @@ fn scene_profiles(s: &mut State) {
 
 fn scene_searching(_: &mut State) {}
 
+fn scene_unavailable(s: &mut State) {
+    s.link = Link::Failed("the USB subsystem refused to start".to_owned());
+}
+
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 5] = [
+const SCENES: [Scene; 6] = [
     ("keys", scene_keys),
     ("fn-layer", scene_fn_layer),
     ("lighting", scene_lighting),
     ("profiles", scene_profiles),
     ("searching", scene_searching),
+    ("unavailable", scene_unavailable),
 ];
 
 fn main() {
