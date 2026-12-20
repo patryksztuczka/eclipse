@@ -6,7 +6,7 @@ use eclipse_protocol::{
 };
 use rune::{AppHandle, Tray};
 
-use crate::device::{Event, Worker};
+use crate::device::{Event, Worker, Write};
 use crate::settings::Settings;
 use crate::tester::Tester;
 
@@ -51,6 +51,33 @@ impl Identity {
             "Eclipse has not been tested with {} yet, so it only reads it.",
             self.name()
         )
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Refusal {
+    UncheckedModel(Identity),
+    UncheckedCommand(u8),
+}
+
+impl Refusal {
+    pub fn of(identity: &Identity, writes: &[Request]) -> Option<Refusal> {
+        if !identity.writable() {
+            return Some(Refusal::UncheckedModel(identity.clone()));
+        }
+        writes
+            .iter()
+            .find(|write| !write.checked())
+            .map(|write| Refusal::UncheckedCommand(write.command()))
+    }
+
+    pub fn notice(&self) -> String {
+        match self {
+            Refusal::UncheckedModel(identity) => identity.read_only_notice(),
+            Refusal::UncheckedCommand(command) => {
+                format!("No keyboard has confirmed command {command:#04x} yet, so Eclipse does not send it.")
+            }
+        }
     }
 }
 
@@ -271,7 +298,7 @@ impl State {
     fn write_keymap(&mut self, profile: Profile, layer: Layer, keymap: Keymap) {
         if let Some(worker) = &self.worker {
             self.saving = Saving::Writing;
-            worker.write_keymap(profile, layer, keymap);
+            worker.write(Write::Keymap(profile, layer, Box::new(keymap)));
         }
     }
 
@@ -285,7 +312,7 @@ impl State {
         snapshot.profile_mut(profile).settings = settings.clone();
         if let Some(worker) = &self.worker {
             self.saving = Saving::Writing;
-            worker.write_settings(profile, settings);
+            worker.write(Write::Settings(profile, Box::new(settings)));
         }
     }
 
@@ -294,7 +321,7 @@ impl State {
             return;
         }
         if let Some(worker) = &self.worker {
-            worker.select(profile);
+            worker.write(Write::Select(profile));
         }
     }
 

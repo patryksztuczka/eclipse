@@ -4,19 +4,73 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use eclipse_hid::{Bus, Error, Port, Transport};
-use eclipse_protocol::{Keymap, Layer, Profile, ProfileSettings, Recording, Request};
+use eclipse_protocol::{
+    ColourSlot, Keymap, Layer, Macro, MacroId, PerKeyChunk, PerKeyColours, Profile, ProfileSettings,
+    Recording, RepeatModes, Request, SnapTap, Timing,
+};
 use rune::AppHandle;
 
-use crate::model::{Identity, Snapshot, State};
+use crate::model::{Identity, Refusal, Snapshot, State};
 use crate::settings::AutoTarget;
 
 const TICK: Duration = Duration::from_millis(700);
 
 #[derive(Debug)]
 enum Command {
-    WriteKeymap(Profile, Layer, Box<Keymap>),
-    WriteSettings(Profile, Box<ProfileSettings>),
+    Write(Write),
+}
+
+#[derive(Debug)]
+pub enum Write {
+    Keymap(Profile, Layer, Box<Keymap>),
+    Settings(Profile, Box<ProfileSettings>),
     Select(Profile),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no control writes an unchecked command")
+    )]
+    PerKeyColours(Profile, ColourSlot, Box<PerKeyColours>),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no control writes an unchecked command")
+    )]
+    Macro(MacroId, Macro),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no control writes an unchecked command")
+    )]
+    RepeatModes(Profile, Layer, Box<RepeatModes>),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no control writes an unchecked command")
+    )]
+    SnapTap(Profile, SnapTap),
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "no control writes an unchecked command")
+    )]
+    Timing(Timing),
+}
+
+impl Write {
+    fn requests(&self) -> Vec<Request> {
+        match self {
+            Write::Keymap(profile, layer, keymap) => {
+                vec![Request::WriteKeymap(*profile, *layer, keymap.clone())]
+            }
+            Write::Settings(_, settings) => vec![Request::WriteSettings(settings.clone())],
+            Write::Select(profile) => vec![Request::SelectProfile(*profile)],
+            Write::PerKeyColours(profile, slot, colours) => PerKeyChunk::ALL
+                .map(|chunk| Request::WritePerKeyColours(*profile, *slot, chunk, colours.clone()))
+                .to_vec(),
+            Write::Macro(id, contents) => vec![Request::WriteMacro(*id, contents.clone())],
+            Write::RepeatModes(profile, layer, modes) => {
+                vec![Request::WriteRepeatModes(*profile, *layer, modes.clone())]
+            }
+            Write::SnapTap(profile, snap_tap) => vec![Request::WriteSnapTap(*profile, snap_tap.clone())],
+            Write::Timing(timing) => vec![Request::WriteTiming(*timing)],
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -28,7 +82,7 @@ pub enum Event {
     Lost(String),
     BackupFailed(String),
     ActiveProfile(Option<Profile>),
-    WriteRefused(Identity),
+    WriteRefused(Refusal),
     KeymapStored {
         profile: Profile,
         layer: Layer,
@@ -49,7 +103,7 @@ impl Event {
             Event::Unreadable(reason) => Some(format!("Could not read the keyboard: {reason}")),
             Event::Lost(reason) => Some(format!("Lost the keyboard: {reason}")),
             Event::BackupFailed(reason) => Some(format!("Could not write a backup: {reason}")),
-            Event::WriteRefused(identity) => Some(identity.read_only_notice()),
+            Event::WriteRefused(refusal) => Some(refusal.notice()),
             Event::KeymapStored {
                 profile,
                 layer,
@@ -82,16 +136,8 @@ pub struct Worker {
 }
 
 impl Worker {
-    pub fn write_keymap(&self, profile: Profile, layer: Layer, keymap: Keymap) {
-        self.send(Command::WriteKeymap(profile, layer, Box::new(keymap)));
-    }
-
-    pub fn write_settings(&self, profile: Profile, settings: ProfileSettings) {
-        self.send(Command::WriteSettings(profile, Box::new(settings)));
-    }
-
-    pub fn select(&self, profile: Profile) {
-        self.send(Command::Select(profile));
+    pub fn write(&self, write: Write) {
+        self.send(Command::Write(write));
     }
 
     fn send(&self, command: Command) {
@@ -229,8 +275,8 @@ impl<P: Port> Session<P> {
         };
         self.backed_up = true;
         if let Some(target) = self.target.get()
-            && snapshot.identity.writable()
             && snapshot.active != Some(target)
+            && Refusal::of(&snapshot.identity, &Write::Select(target).requests()).is_none()
         {
             keyboard.send(&Request::SelectProfile(target))?;
             snapshot.active = keyboard.send(&Request::ReadActiveProfile)?.active_profile();
@@ -265,14 +311,29 @@ fn handle<T: Transport>(
     command: Command,
     report: &mut impl FnMut(Event),
 ) -> Result<(), Error> {
-    if !connection.identity.writable() {
-        report(Event::WriteRefused(connection.identity.clone()));
-        return Ok(());
-    }
-    let keyboard = &connection.keyboard;
     match command {
-        Command::WriteKeymap(profile, layer, keymap) => {
-            keyboard.send(&Request::WriteKeymap(profile, layer, keymap.clone()))?;
+        Command::Write(write) => {
+            let requests = write.requests();
+            if let Some(refusal) = Refusal::of(&connection.identity, &requests) {
+                report(Event::WriteRefused(refusal));
+                return Ok(());
+            }
+            for request in &requests {
+                connection.keyboard.send(request)?;
+            }
+            read_back(connection, write, report)
+        }
+    }
+}
+
+fn read_back<T: Transport>(
+    connection: &mut Connection<T>,
+    write: Write,
+    report: &mut impl FnMut(Event),
+) -> Result<(), Error> {
+    let keyboard = &connection.keyboard;
+    match write {
+        Write::Keymap(profile, layer, keymap) => {
             let stored = keyboard.send(&Request::ReadKeymap(profile, layer))?.keymap();
             let verified = stored.changed_slots(&keymap).is_empty();
             report(Event::KeymapStored {
@@ -282,8 +343,7 @@ fn handle<T: Transport>(
                 verified,
             });
         }
-        Command::WriteSettings(profile, settings) => {
-            keyboard.send(&Request::WriteSettings(settings.clone()))?;
+        Write::Settings(profile, settings) => {
             let stored = keyboard.send(&Request::ReadSettings(profile))?.profile_settings();
             let verified = stored.lighting() == settings.lighting();
             report(Event::SettingsStored {
@@ -292,12 +352,16 @@ fn handle<T: Transport>(
                 verified,
             });
         }
-        Command::Select(profile) => {
-            keyboard.send(&Request::SelectProfile(profile))?;
+        Write::Select(_) => {
             let active = keyboard.send(&Request::ReadActiveProfile)?.active_profile();
             connection.active = active;
             report(Event::ActiveProfile(active));
         }
+        Write::PerKeyColours(..)
+        | Write::Macro(..)
+        | Write::RepeatModes(..)
+        | Write::SnapTap(..)
+        | Write::Timing(_) => {}
     }
     Ok(())
 }
@@ -318,9 +382,11 @@ fn coalesce(first: Command, rx: &Receiver<Command>) -> Vec<Command> {
 
 fn same_target(a: &Command, b: &Command) -> bool {
     match (a, b) {
-        (Command::WriteKeymap(p1, l1, _), Command::WriteKeymap(p2, l2, _)) => p1 == p2 && l1 == l2,
-        (Command::WriteSettings(p1, _), Command::WriteSettings(p2, _)) => p1 == p2,
-        (Command::Select(_), Command::Select(_)) => true,
+        (Command::Write(Write::Keymap(p1, l1, _)), Command::Write(Write::Keymap(p2, l2, _))) => {
+            p1 == p2 && l1 == l2
+        }
+        (Command::Write(Write::Settings(p1, _)), Command::Write(Write::Settings(p2, _))) => p1 == p2,
+        (Command::Write(Write::Select(_)), Command::Write(Write::Select(_))) => true,
         _ => false,
     }
 }
@@ -348,7 +414,11 @@ mod tests {
     use std::sync::mpsc::Receiver;
 
     use eclipse_hid::sim::SimulatedPort;
-    use eclipse_protocol::{Action, Effect, Lighting, MODELS, Model, Rgb, Simulator, key_by_id};
+    use eclipse_protocol::{
+        Action, ColourSlot, Effect, Lighting, MODELS, Macro, MacroEvent, MacroId, MacroKey, Model,
+        PerKeyChunk, PerKeyColours, RepeatMode, RepeatModes, Reply, Rgb, SLOTS, Simulator, SnapTap,
+        SnapTapPair, Timing, key_by_id, usage_by_id,
+    };
 
     use super::*;
     use crate::settings::Settings;
@@ -465,7 +535,8 @@ mod tests {
     fn a_written_keymap_is_read_back_and_verified() {
         let rig = Rig::connected();
         let keymap = remapped(1, Layer::Base, "AltLeft", Action::Key(0xe3));
-        rig.worker.write_keymap(profile(1), Layer::Base, keymap.clone());
+        rig.worker
+            .write(Write::Keymap(profile(1), Layer::Base, Box::new(keymap.clone())));
         match rig.next() {
             Event::KeymapStored {
                 profile: p,
@@ -482,7 +553,8 @@ mod tests {
         let rig = Rig::connected();
         rig.port.ignore_next_write();
         let keymap = remapped(2, Layer::Fn, "KeyQ", Action::Key(0x04));
-        rig.worker.write_keymap(profile(2), Layer::Fn, keymap);
+        rig.worker
+            .write(Write::Keymap(profile(2), Layer::Fn, Box::new(keymap)));
         match rig.next() {
             Event::KeymapStored {
                 keymap: stored,
@@ -509,7 +581,7 @@ mod tests {
     fn written_lighting_is_read_back_and_verified() {
         let rig = Rig::connected();
         let (settings, solid) = solid(3);
-        rig.worker.write_settings(profile(3), settings);
+        rig.worker.write(Write::Settings(profile(3), Box::new(settings)));
         match rig.next() {
             Event::SettingsStored {
                 profile: p,
@@ -525,7 +597,7 @@ mod tests {
         let rig = Rig::connected();
         rig.port.ignore_next_write();
         let (settings, _) = solid(1);
-        rig.worker.write_settings(profile(1), settings);
+        rig.worker.write(Write::Settings(profile(1), Box::new(settings)));
         match rig.next() {
             Event::SettingsStored {
                 settings,
@@ -545,9 +617,11 @@ mod tests {
             thread::sleep(Duration::from_millis(50));
             for usage in [0x04, 0x05] {
                 let keymap = remapped(1, Layer::Base, "AltLeft", Action::Key(usage));
-                rig.worker.write_keymap(profile(1), Layer::Base, keymap);
+                rig.worker
+                    .write(Write::Keymap(profile(1), Layer::Base, Box::new(keymap)));
             }
-            rig.worker.write_keymap(profile(1), Layer::Base, last.clone());
+            rig.worker
+                .write(Write::Keymap(profile(1), Layer::Base, Box::new(last.clone())));
         }
         let stored: Vec<Keymap> = rig
             .quiet_for(Duration::from_millis(200))
@@ -563,7 +637,7 @@ mod tests {
     #[test]
     fn selecting_a_profile_reports_it_active() {
         let rig = Rig::connected();
-        rig.worker.select(profile(1));
+        rig.worker.write(Write::Select(profile(1)));
         assert!(matches!(rig.next(), Event::ActiveProfile(Some(p)) if p == profile(1)));
     }
 
@@ -590,21 +664,145 @@ mod tests {
         assert_eq!(snapshot.identity, Identity::Known(model(UNCHECKED)));
         assert_eq!(snapshot.profiles, fixture_snapshot().profiles);
         let keymap = remapped(1, Layer::Base, "AltLeft", Action::Key(0xe3));
-        rig.worker.write_keymap(profile(1), Layer::Base, keymap);
+        rig.worker
+            .write(Write::Keymap(profile(1), Layer::Base, Box::new(keymap)));
         match rig.next() {
-            Event::WriteRefused(identity) => assert_eq!(
-                Event::WriteRefused(identity).problem().as_deref(),
+            Event::WriteRefused(refusal) => assert_eq!(
+                Event::WriteRefused(refusal).problem().as_deref(),
                 Some("Eclipse has not been tested with Onionite V2 Stealth yet, so it only reads it.")
             ),
             other => panic!("expected a refused write, got {other:?}"),
         }
-        rig.worker.select(profile(1));
+        rig.worker.write(Write::Select(profile(1)));
         assert!(matches!(rig.next(), Event::WriteRefused(_)));
         assert_eq!(
             &stored_keymap(&rig, 1, Layer::Base),
             fixture_snapshot().profile(profile(1)).keymap(Layer::Base)
         );
         assert!(rig.quiet_for(Duration::from_millis(50)).is_empty());
+    }
+
+    fn simulated(rig: &Rig) -> <SimulatedPort as Port>::Transport {
+        rig.port
+            .clone()
+            .open()
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| panic!("the keyboard is plugged in"))
+    }
+
+    fn stored_colours(rig: &Rig, n: u8, colour: ColourSlot) -> PerKeyColours {
+        let keyboard = simulated(rig);
+        let [first, second] = PerKeyChunk::ALL.map(|chunk| {
+            keyboard
+                .send(&Request::ReadPerKeyColours(profile(n), colour, chunk))
+                .unwrap_or_else(|e| panic!("read: {e}"))
+        });
+        Reply::per_key_colours(&first, &second)
+    }
+
+    fn first_colour_slot() -> ColourSlot {
+        ColourSlot::ALL[0]
+    }
+
+    fn space_in_red() -> PerKeyColours {
+        let mut colours = PerKeyColours::default();
+        assert!(colours.set(slot("Space"), Rgb::new(255, 0, 0)));
+        colours
+    }
+
+    #[test]
+    fn an_unchecked_command_is_refused_on_a_checked_model() {
+        let rig = Rig::connected();
+        rig.worker.write(Write::PerKeyColours(
+            profile(1),
+            first_colour_slot(),
+            Box::new(space_in_red()),
+        ));
+        match rig.next() {
+            Event::WriteRefused(refusal) => assert_eq!(refusal, Refusal::UncheckedCommand(0x0a)),
+            other => panic!("expected a refused write, got {other:?}"),
+        }
+        assert_eq!(
+            stored_colours(&rig, 1, first_colour_slot()),
+            PerKeyColours::default()
+        );
+
+        let keyboard = simulated(&rig);
+        for chunk in PerKeyChunk::ALL {
+            let write =
+                Request::WritePerKeyColours(profile(1), first_colour_slot(), chunk, Box::new(space_in_red()));
+            keyboard.send(&write).unwrap_or_else(|e| panic!("write: {e}"));
+        }
+        assert_eq!(stored_colours(&rig, 1, first_colour_slot()), space_in_red());
+    }
+
+    #[test]
+    fn every_unchecked_write_is_refused_and_leaves_the_keyboard_as_it_was() {
+        let rig = Rig::connected();
+        let keyboard = simulated(&rig);
+        let id = MacroId::new(1).unwrap_or_else(|| panic!("macro 1"));
+        let reads = [
+            Request::ReadMacro(id),
+            Request::ReadRepeatModes(profile(1), Layer::Base),
+            Request::ReadSnapTap(profile(1)),
+            Request::ReadTiming,
+        ];
+        let before: Vec<Reply> = reads
+            .iter()
+            .map(|read| keyboard.send(read).unwrap_or_else(|e| panic!("read: {e}")))
+            .collect();
+        let key = |id: &str| *usage_by_id(id).unwrap_or_else(|| panic!("usage {id}"));
+        let press = MacroEvent {
+            key: MacroKey::Key(key("KeyA")),
+            pressed: true,
+            delay_ms: 0,
+        };
+        let pair = SnapTapPair {
+            kind: 1,
+            first: key("KeyA"),
+            second: key("KeyD"),
+        };
+        let writes = [
+            (
+                Write::Macro(id, Macro::new(vec![press]).unwrap_or_else(|e| panic!("{e}"))),
+                0x05,
+            ),
+            (
+                Write::RepeatModes(
+                    profile(1),
+                    Layer::Base,
+                    Box::new(RepeatModes::new([RepeatMode::WhileHeld; SLOTS])),
+                ),
+                0x04,
+            ),
+            (
+                Write::SnapTap(
+                    profile(1),
+                    SnapTap::new(true, vec![pair]).unwrap_or_else(|e| panic!("{e}")),
+                ),
+                0x09,
+            ),
+            (
+                Write::Timing(Timing {
+                    sleep_minutes: 30,
+                    debounce_ms: 9,
+                }),
+                0x0b,
+            ),
+        ];
+        for (write, command) in writes {
+            rig.worker.write(write);
+            match rig.next() {
+                Event::WriteRefused(refusal) => assert_eq!(refusal, Refusal::UncheckedCommand(command)),
+                other => panic!("expected a refused write, got {other:?}"),
+            }
+        }
+        let after: Vec<Reply> = reads
+            .iter()
+            .map(|read| keyboard.send(read).unwrap_or_else(|e| panic!("read: {e}")))
+            .collect();
+        assert_eq!(after, before);
     }
 
     #[test]
