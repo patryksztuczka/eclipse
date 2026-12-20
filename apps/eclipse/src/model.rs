@@ -454,6 +454,26 @@ impl State {
         }
     }
 
+    pub fn set_mac_function_row(&mut self, profile: Profile, on: bool) {
+        let Some((base, fn_layer)) = self.snapshot.as_ref().map(|snapshot| {
+            let state = snapshot.profile(profile);
+            (state.base.clone(), state.fn_layer.clone())
+        }) else {
+            return;
+        };
+        let (new_base, new_fn) = if on {
+            presets::with_mac_function_row(&base, &fn_layer)
+        } else {
+            presets::without_mac_function_row(&base, &fn_layer)
+        };
+        if new_base != base {
+            self.replace_keymap(profile, Layer::Base, new_base);
+        }
+        if new_fn != fn_layer {
+            self.replace_keymap(profile, Layer::Fn, new_fn);
+        }
+    }
+
     pub fn restore_factory_keys(&mut self, profile: Profile) {
         for layer in Layer::ALL {
             let current = self
@@ -711,6 +731,29 @@ mod tests {
         s.close_dialog();
         assert_eq!(s.dialog, None);
         assert_eq!(s.settings.profile_name(profile(2)), "Work Mac");
+    }
+
+    #[test]
+    fn the_mac_function_row_turns_on_and_off_across_both_layers() {
+        let mut s = connected();
+        let first = profile(1);
+        let keys = |s: &State| {
+            s.snapshot.as_ref().map(|snap| {
+                (
+                    snap.profile(first).base.clone(),
+                    snap.profile(first).fn_layer.clone(),
+                )
+            })
+        };
+        let before = keys(&s);
+        s.set_mac_function_row(first, true);
+        let on = keys(&s);
+        assert!(
+            on.as_ref()
+                .is_some_and(|(base, fn_layer)| presets::has_mac_function_row(base, fn_layer))
+        );
+        s.set_mac_function_row(first, false);
+        assert_eq!(keys(&s), before);
     }
 
     #[test]

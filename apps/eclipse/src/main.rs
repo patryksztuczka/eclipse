@@ -94,8 +94,12 @@ fn scene_keys(s: &mut State) {
     connected(s);
     let profile = s.editing;
     if let Some(snapshot) = s.snapshot.as_mut() {
-        let base = presets::with_mac_layout(&snapshot.profile(profile).base);
-        snapshot.profile_mut(profile).base = base;
+        let state = snapshot.profile(profile);
+        let (base, fn_layer) =
+            presets::with_mac_function_row(&presets::with_mac_layout(&state.base), &state.fn_layer);
+        let state = snapshot.profile_mut(profile);
+        state.base = base;
+        state.fn_layer = fn_layer;
     }
     s.selected = key_by_id("AltLeft").map(|k| k.slot);
     s.group = model::Group::Modifiers;

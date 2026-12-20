@@ -3,23 +3,69 @@ use eclipse_protocol::{
 };
 
 use crate::model::Group;
+use crate::presets;
 use crate::settings::Role;
 
-const BRIGHTNESS_DOWN: u8 = 0x69;
-const BRIGHTNESS_UP: u8 = 0x6a;
+struct MacKey {
+    action: Action,
+    cap: &'static str,
+    name: &'static str,
+    note: Option<&'static str>,
+}
 
-fn brightness(code: u8, role: Role) -> Option<(&'static str, &'static str)> {
-    match (code, role) {
-        (BRIGHTNESS_DOWN, Role::Mac) => Some(("☀ −", "Brightness down")),
-        (BRIGHTNESS_UP, Role::Mac) => Some(("☀ +", "Brightness up")),
-        _ => None,
+const BRIGHTNESS_NOTE: &str = "Sends F14 or F15, which macOS reads as display brightness. It dims the built-in display and Apple displays; other monitors do not follow it.";
+
+const MAC_KEYS: [MacKey; 6] = [
+    MacKey {
+        action: presets::BRIGHTNESS_DOWN,
+        cap: "☀ −",
+        name: "Brightness down",
+        note: Some(BRIGHTNESS_NOTE),
+    },
+    MacKey {
+        action: presets::BRIGHTNESS_UP,
+        cap: "☀ +",
+        name: "Brightness up",
+        note: Some(BRIGHTNESS_NOTE),
+    },
+    MacKey {
+        action: presets::MISSION_CONTROL,
+        cap: "Mission",
+        name: "Mission Control",
+        note: None,
+    },
+    MacKey {
+        action: presets::SPOTLIGHT,
+        cap: "Spotlight",
+        name: "Spotlight",
+        note: None,
+    },
+    MacKey {
+        action: presets::DICTATION,
+        cap: "Dictate",
+        name: "Dictation",
+        note: Some(
+            "Sends F18. Tell macOS once: System Settings → Keyboard → Dictation → Shortcut → Customize, then press this key.",
+        ),
+    },
+    MacKey {
+        action: presets::DO_NOT_DISTURB,
+        cap: "☾",
+        name: "Do Not Disturb",
+        note: Some(
+            "Sends F19. Tell macOS once: System Settings → Keyboard → Keyboard Shortcuts → Mission Control → Turn Do Not Disturb On/Off, then press this key.",
+        ),
+    },
+];
+
+fn mac_key(action: Action, role: Role) -> Option<&'static MacKey> {
+    if role != Role::Mac {
+        return None;
     }
+    MAC_KEYS.iter().find(|k| k.action == action)
 }
 
 fn usage_cap(code: u8, role: Role) -> String {
-    if let Some((cap, _)) = brightness(code, role) {
-        return cap.to_owned();
-    }
     let mac = role == Role::Mac;
     let short = match code {
         0x28 => "Enter",
@@ -55,6 +101,9 @@ fn usage_cap(code: u8, role: Role) -> String {
 }
 
 pub fn cap(action: Action, role: Role) -> String {
+    if let Some(key) = mac_key(action, role) {
+        return key.cap.to_owned();
+    }
     match action {
         Action::Disabled => "—".into(),
         Action::Key(code) => usage_cap(code, role),
@@ -130,6 +179,9 @@ fn modifier_name(code: u8, role: Role) -> String {
 }
 
 pub fn describe(action: Action, role: Role) -> String {
+    if let Some(key) = mac_key(action, role) {
+        return key.name.to_owned();
+    }
     match action {
         Action::Disabled => "Nothing (disabled)".into(),
         Action::Key(code) => match code {
@@ -138,10 +190,7 @@ pub fn describe(action: Action, role: Role) -> String {
             0x51 => "↓ Down".into(),
             0x52 => "↑ Up".into(),
             0xe0..=0xe7 => modifier_name(code, role),
-            _ => match brightness(code, role) {
-                Some((_, name)) => name.into(),
-                None => usage_by_code(code).map_or_else(|| format!("Key {code:#04x}"), |u| u.label.into()),
-            },
+            _ => usage_by_code(code).map_or_else(|| format!("Key {code:#04x}"), |u| u.label.into()),
         },
         Action::Combo { mods, usage } => {
             format!(
@@ -169,10 +218,10 @@ pub fn describe(action: Action, role: Role) -> String {
 }
 
 pub fn note(action: Action, role: Role) -> Option<&'static str> {
+    if let Some(key) = mac_key(action, role) {
+        return key.note;
+    }
     Some(match action {
-        Action::Key(code) if brightness(code, role).is_some() => {
-            "Sends F14 or F15, which macOS reads as display brightness. It dims the built-in display and Apple displays; other monitors do not follow it."
-        }
         Action::Firmware(FirmwareCode::FN) => {
             "The keyboard handles Fn itself and never tells the computer, so the live test cannot see it on its own."
         }
@@ -209,12 +258,12 @@ pub fn choices(group: Group, role: Role) -> Vec<Action> {
             .collect(),
         Group::Function => keys(0x3a..=0x48)
             .chain(keys(0x68..=0x73))
-            .filter(|a| !matches!(a, Action::Key(code) if brightness(*code, role).is_some()))
+            .filter(|a| mac_key(*a, role).is_none())
             .collect(),
-        Group::Media => [BRIGHTNESS_DOWN, BRIGHTNESS_UP]
-            .into_iter()
-            .filter(|code| brightness(*code, role).is_some())
-            .map(Action::Key)
+        Group::Media => MAC_KEYS
+            .iter()
+            .map(|k| k.action)
+            .filter(|a| mac_key(*a, role).is_some())
             .chain(ConsumerCode::KNOWN.into_iter().map(Action::Consumer))
             .collect(),
         Group::Mouse => MouseButton::KNOWN.into_iter().map(Action::Mouse).collect(),
@@ -237,6 +286,9 @@ pub fn group_of(action: Action, role: Role) -> Group {
 }
 
 pub fn choice(action: Action, role: Role) -> String {
+    if let Some(key) = mac_key(action, role) {
+        return key.name.to_owned();
+    }
     match action {
         Action::Key(code @ 0xe0..=0xe7) => {
             format!(
@@ -246,7 +298,6 @@ pub fn choice(action: Action, role: Role) -> String {
             )
         }
         Action::Key(0x4f..=0x52) => describe(action, role),
-        Action::Key(code) if brightness(code, role).is_some() => describe(action, role),
         Action::Key(_) | Action::Consumer(_) => {
             let cap = cap(action, role);
             if cap.is_empty() {
@@ -379,13 +430,21 @@ mod tests {
 
     #[test]
     fn a_mac_profile_offers_display_brightness_as_media_and_a_windows_profile_keeps_f14() {
-        let down = Action::Key(BRIGHTNESS_DOWN);
+        let down = presets::BRIGHTNESS_DOWN;
         assert_eq!(group_of(down, Role::Mac), Group::Media);
         assert_eq!(choice(down, Role::Mac), "Brightness down");
-        assert_eq!(cap(Action::Key(BRIGHTNESS_UP), Role::Mac), "☀ +");
+        assert_eq!(cap(presets::BRIGHTNESS_UP, Role::Mac), "☀ +");
         assert!(!choices(Group::Function, Role::Mac).contains(&down));
         assert_eq!(group_of(down, Role::Windows), Group::Function);
         assert_eq!(choice(down, Role::Windows), "F14");
         assert!(note(down, Role::Mac).is_some() && note(down, Role::Windows).is_none());
+    }
+
+    #[test]
+    fn a_mac_profile_names_mission_control_and_spotlight_and_says_how_to_set_up_dictation() {
+        assert_eq!(describe(presets::MISSION_CONTROL, Role::Mac), "Mission Control");
+        assert_eq!(group_of(presets::SPOTLIGHT, Role::Mac), Group::Media);
+        assert!(note(presets::DICTATION, Role::Mac).is_some_and(|n| n.contains("Dictation")));
+        assert_eq!(describe(presets::MISSION_CONTROL, Role::Windows), "Ctrl+↑ Up");
     }
 }

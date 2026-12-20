@@ -10,12 +10,15 @@ use crate::view::widgets::{self, BODY, SMALL, TITLE};
 const MAC_LAYOUT: &str =
     "⌘ Command next to the space bar, ⌥ Option outside it. The right Alt stays ⌥ for Polish letters.";
 
+const MAC_FUNCTION_ROW: &str = "F1 to F12 do what they do on a Mac: brightness, Mission Control, Spotlight, dictation, Do Not Disturb, media and volume. Fn + F1 to F12 gives plain F-keys.";
+
 pub fn view(s: &State, profile: Profile, name: &TextEdit, p: Palette) -> El {
     let Some(snapshot) = &s.snapshot else {
         return el().key("backdrop");
     };
     let state = snapshot.profile(profile);
     let mac = presets::has_mac_layout(&state.base);
+    let function_row = presets::has_mac_function_row(&state.base, &state.fn_layer);
     let base_changes = presets::changed_keys(&state.base, Layer::Base);
     let fn_changes = presets::changed_keys(&state.fn_layer, Layer::Fn);
     let role = s.settings.role(profile);
@@ -103,6 +106,20 @@ pub fn view(s: &State, profile: Profile, name: &TextEdit, p: Palette) -> El {
                 widgets::toggle("mac-toggle", mac, p, move |s: &mut State| {
                     s.set_mac_layout(profile, !mac);
                 }),
+                p,
+            ))
+            .child(widgets::setting(
+                "mac-function-row",
+                "Mac function row",
+                MAC_FUNCTION_ROW,
+                widgets::toggle(
+                    "mac-function-row-toggle",
+                    function_row,
+                    p,
+                    move |s: &mut State| {
+                        s.set_mac_function_row(profile, !function_row);
+                    },
+                ),
                 p,
             ))
             .child(

@@ -35,6 +35,78 @@ pub static SEARCH: Icon = Icon {
     body: r#"<circle cx="6" cy="6" r="4.25" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9.2 9.2L12.5 12.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>"#,
 };
 
+pub static SUN_SMALL: Icon = Icon {
+    name: "sun-small",
+    view: 14.0,
+    body: r#"<circle cx="7" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 3.4V2.6M7 10.6V11.4M3.4 7H2.6M10.6 7H11.4M4.45 4.45L3.9 3.9M9.55 9.55L10.1 10.1M4.45 9.55L3.9 10.1M9.55 4.45L10.1 3.9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>"#,
+};
+
+pub static SUN_LARGE: Icon = Icon {
+    name: "sun-large",
+    view: 14.0,
+    body: r#"<circle cx="7" cy="7" r="2.4" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M7 3.2V1.2M7 10.8V12.8M3.2 7H1.2M10.8 7H12.8M4.3 4.3L2.9 2.9M9.7 9.7L11.1 11.1M4.3 9.7L2.9 11.1M9.7 4.3L11.1 2.9" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>"#,
+};
+
+pub static MISSION_CONTROL: Icon = Icon {
+    name: "mission-control",
+    view: 14.0,
+    body: r#"<rect x="1.6" y="2.6" width="4.6" height="3.8" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="7.8" y="2.6" width="4.6" height="3.8" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2"/><rect x="1.6" y="8" width="10.8" height="3.4" rx="0.8" fill="none" stroke="currentColor" stroke-width="1.2"/>"#,
+};
+
+pub static MIC: Icon = Icon {
+    name: "mic",
+    view: 14.0,
+    body: r#"<rect x="5" y="1.4" width="4" height="7" rx="2" fill="none" stroke="currentColor" stroke-width="1.2"/><path d="M3.2 6.6A3.8 3.8 0 0 0 10.8 6.6M7 10.4V12.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>"#,
+};
+
+pub static MOON: Icon = Icon {
+    name: "moon",
+    view: 14.0,
+    body: r#"<path d="M11.8 8.9A5 5 0 0 1 5.1 2.2A5 5 0 1 0 11.8 8.9Z" fill="currentColor"/>"#,
+};
+
+pub static PREVIOUS: Icon = Icon {
+    name: "previous",
+    view: 14.0,
+    body: r#"<path d="M7.4 3.5L3 7L7.4 10.5ZM12.4 3.5L8 7L12.4 10.5Z" fill="currentColor"/><rect x="1.4" y="3.5" width="1.3" height="7" rx="0.4" fill="currentColor"/>"#,
+};
+
+pub static NEXT: Icon = Icon {
+    name: "next",
+    view: 14.0,
+    body: r#"<path d="M6.6 3.5L11 7L6.6 10.5ZM1.6 3.5L6 7L1.6 10.5Z" fill="currentColor"/><rect x="11.3" y="3.5" width="1.3" height="7" rx="0.4" fill="currentColor"/>"#,
+};
+
+pub static PLAY_PAUSE: Icon = Icon {
+    name: "play-pause",
+    view: 14.0,
+    body: r#"<path d="M1.6 3.5L6.6 7L1.6 10.5Z" fill="currentColor"/><rect x="8.4" y="3.5" width="1.4" height="7" rx="0.4" fill="currentColor"/><rect x="11.2" y="3.5" width="1.4" height="7" rx="0.4" fill="currentColor"/>"#,
+};
+
+pub static MUTE: Icon = Icon {
+    name: "mute",
+    view: 14.0,
+    body: r#"<path d="M1.6 5.2H3.8L6.8 2.8V11.2L3.8 8.8H1.6Z" fill="currentColor"/><path d="M9 5.4L12.2 8.6M12.2 5.4L9 8.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>"#,
+};
+
+pub static VOLUME_DOWN: Icon = Icon {
+    name: "volume-down",
+    view: 14.0,
+    body: r#"<path d="M1.6 5.2H3.8L6.8 2.8V11.2L3.8 8.8H1.6Z" fill="currentColor"/><path d="M8.8 5.3A2.4 2.4 0 0 1 8.8 8.7" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>"#,
+};
+
+pub static VOLUME_UP: Icon = Icon {
+    name: "volume-up",
+    view: 14.0,
+    body: r#"<path d="M1.6 5.2H3.8L6.8 2.8V11.2L3.8 8.8H1.6Z" fill="currentColor"/><path d="M8.8 5.3A2.4 2.4 0 0 1 8.8 8.7M10.6 3.6A4.8 4.8 0 0 1 10.6 10.4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/>"#,
+};
+
+pub static STOP: Icon = Icon {
+    name: "stop",
+    view: 14.0,
+    body: r#"<rect x="3.5" y="3.5" width="7" height="7" rx="1" fill="currentColor"/>"#,
+};
+
 pub static CROSS: Icon = Icon {
     name: "cross",
     view: 8.0,

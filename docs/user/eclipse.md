@@ -18,7 +18,12 @@ Open the **Keys** tab and click a key on the picture. Below it, in large type, i
 
 To find something without going through the groups, type in **Search any key…** (⌘F, or Ctrl+F on Windows). It looks in every group at once: "up" finds ↑ Up, Page Up, Volume up and Scroll up. Click a result to give it to the key. The × clears the search.
 
-On a profile with the Mac layout, Media also offers **Brightness down** and **Brightness up**, the screen brightness a Mac keyboard has on F1 and F2. The key sends F14 or F15, which macOS reads as display brightness. It changes the built-in display and Apple displays; other monitors do not follow it. To put them where a Mac has them, give F1 and F2 on the base layer Brightness down and up, and keep F1 and F2 on the Fn layer.
+On a profile used with a Mac, Media also offers what a Mac keyboard has on its top row: **Brightness down**, **Brightness up**, **Mission Control**, **Spotlight**, **Dictation** and **Do Not Disturb**. Brightness sends F14 or F15, which macOS reads as display brightness; it changes the built-in display and Apple displays, and other monitors do not follow it. Mission Control sends ⌃↑ and Spotlight ⌘Space, macOS's own shortcuts. Dictation and Do Not Disturb send F18 and F19, which macOS does not know until you tell it once:
+
+- Dictation: System Settings → Keyboard → Dictation → Shortcut → Customize, then press the key.
+- Do Not Disturb: System Settings → Keyboard → Keyboard Shortcuts → Mission Control → Turn Do Not Disturb On/Off, then press the key.
+
+To get the whole row at once, open the profile's **Edit profile** and turn on **Mac function row**. F1 to F12 then do what they do on a Mac (brightness, Mission Control, Spotlight, dictation, Do Not Disturb, previous, play/pause, next, mute, volume down, volume up), and Fn + F1 to F12 gives plain F-keys. Turning it off puts both layers' F-keys back as they came from the factory.
 
 A key that differs from the factory layout is drawn as a white key. **Restore to** under the name puts the selected key back.
 

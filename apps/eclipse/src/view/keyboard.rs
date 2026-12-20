@@ -1,10 +1,13 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use eclipse_protocol::{Action, KEYS, Layer, Layout, PerKeyColours, Rgb, key_by_id, usage_by_id};
-use rune::{El, TextStyle, el, text};
+use eclipse_protocol::{
+    Action, ConsumerCode, KEYS, Layer, Layout, PerKeyColours, Rgb, key_by_id, usage_by_id,
+};
+use rune::{El, Icon, TextStyle, el, icon, text};
 
 use crate::labels;
 use crate::model::State;
+use crate::presets;
 use crate::settings::Role;
 use crate::tester;
 use crate::theme::{self, Palette, rgb};
@@ -313,7 +316,32 @@ enum Glow {
     Held,
 }
 
-fn wall(w: f32, h: f32, light: bool, glow: Glow, legend: String, tight: bool) -> El {
+enum Legend {
+    Text(String),
+    Glyph(&'static Icon),
+}
+
+fn glyph(action: Action, role: Role) -> Option<&'static Icon> {
+    let mac = role == Role::Mac;
+    Some(match action {
+        a if mac && a == presets::BRIGHTNESS_DOWN => &widgets::SUN_SMALL,
+        a if mac && a == presets::BRIGHTNESS_UP => &widgets::SUN_LARGE,
+        a if mac && a == presets::MISSION_CONTROL => &widgets::MISSION_CONTROL,
+        a if mac && a == presets::SPOTLIGHT => &widgets::SEARCH,
+        a if mac && a == presets::DICTATION => &widgets::MIC,
+        a if mac && a == presets::DO_NOT_DISTURB => &widgets::MOON,
+        Action::Consumer(ConsumerCode::PREVIOUS) => &widgets::PREVIOUS,
+        Action::Consumer(ConsumerCode::NEXT) => &widgets::NEXT,
+        Action::Consumer(ConsumerCode::PLAY_PAUSE) => &widgets::PLAY_PAUSE,
+        Action::Consumer(ConsumerCode::STOP) => &widgets::STOP,
+        Action::Consumer(ConsumerCode::MUTE) => &widgets::MUTE,
+        Action::Consumer(ConsumerCode::VOLUME_DOWN) => &widgets::VOLUME_DOWN,
+        Action::Consumer(ConsumerCode::VOLUME_UP) => &widgets::VOLUME_UP,
+        _ => return None,
+    })
+}
+
+fn wall(w: f32, h: f32, light: bool, glow: Glow, legend: Legend, tight: bool) -> El {
     let look = theme::cap_look(light);
     let (fw, fh) = (w - 10.0, h - 10.0);
     let face = look
@@ -335,12 +363,13 @@ fn wall(w: f32, h: f32, light: bool, glow: Glow, legend: String, tight: bool) ->
                 .clip_rounded(6.0),
             El::box_shadow,
         )
-        .child(
-            text(legend)
+        .child(match legend {
+            Legend::Text(legend) => text(legend)
                 .key("legend")
                 .font(if tight { LEGEND_TIGHT } else { LEGEND })
                 .color(look.legend),
-        );
+            Legend::Glyph(glyph) => icon(glyph, 13.0).key("legend").color(look.legend),
+        });
     let corona = match glow {
         Glow::None => Vec::new(),
         Glow::Selected => theme::selected_corona().to_vec(),
@@ -384,6 +413,10 @@ fn keycap(s: &State, board: Board, cap: Cap, slot: usize, held: bool, connected:
     let name = action.map_or_else(|| physical_label(cap.id), |a| labels::describe(a, role));
     let (w, h) = board.size(cap);
     let tight = tight(board, cap, &legend);
+    let legend = match action.and_then(|a| glyph(a, role)) {
+        Some(glyph) => Legend::Glyph(glyph),
+        None => Legend::Text(legend),
+    };
     wall(w, h, light, glow, legend, tight)
         .key(cap.id)
         .absolute(board.left(cap), board.top(cap))
