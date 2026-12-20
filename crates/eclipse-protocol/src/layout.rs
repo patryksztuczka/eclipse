@@ -1,4 +1,10 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Layout {
+    Ansi87,
+    Iso87,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PhysicalKey {
     pub id: &'static str,
     pub slot: usize,
