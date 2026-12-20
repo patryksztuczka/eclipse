@@ -1,4 +1,5 @@
 use crate::lighting::{Direction, Effect, LINEAR, Lighting, MAX_LEVEL, ROTARY, Rgb};
+use crate::per_key::ColourSlot;
 use crate::request::PAYLOAD_LEN;
 
 const EFFECT: usize = 8;
@@ -47,6 +48,20 @@ impl ProfileSettings {
             rainbow: self.bytes[MULTICOLOR + e] == MULTICOLOR_ON,
             color: Rgb::new(self.bytes[RED], self.bytes[GREEN], self.bytes[BLUE]),
         }
+    }
+
+    pub fn colour_slot(&self) -> Option<ColourSlot> {
+        if self.bytes[EFFECT] != Effect::PER_KEY.wire() {
+            return None;
+        }
+        ColourSlot::new(self.bytes[PER_KEY_SLOT])
+    }
+
+    pub fn with_per_key(&self, slot: ColourSlot) -> ProfileSettings {
+        let mut bytes = self.bytes;
+        bytes[EFFECT] = Effect::PER_KEY.wire();
+        bytes[PER_KEY_SLOT] = slot.number();
+        ProfileSettings { bytes }
     }
 
     pub fn with_lighting(&self, lighting: &Lighting, debounce: u8) -> ProfileSettings {

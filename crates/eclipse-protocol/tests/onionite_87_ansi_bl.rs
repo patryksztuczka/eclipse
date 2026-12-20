@@ -1,6 +1,6 @@
 use eclipse_protocol::{
-    Action, Direction, Effect, FirmwareCode, Layer, Lighting, Profile, Recording, Reply, ReplyError, Request,
-    Rgb, factory_keymap, key_by_id,
+    Action, ColourSlot, Direction, Effect, FirmwareCode, Layer, Lighting, Profile, Recording, Reply,
+    ReplyError, Request, Rgb, factory_keymap, key_by_id,
 };
 
 const FIXTURE: &str = include_str!("fixtures/onionite-87-ansi-bl.replies");
@@ -155,4 +155,35 @@ fn an_untouched_keyboard_matches_the_factory_keymap() {
     let fn_layer = reply("p2k2", &Request::ReadKeymap(profile(2), Layer::Fn)).keymap();
     assert_eq!(factory_keymap(Layer::Base, &base), base);
     assert_eq!(factory_keymap(Layer::Fn, &fn_layer), fn_layer);
+}
+
+#[test]
+fn no_recorded_profile_uses_per_key_colours() {
+    for n in 1..=3 {
+        let settings = reply(&format!("p{n}"), &Request::ReadSettings(profile(n))).profile_settings();
+        assert_eq!(settings.colour_slot(), None, "profile {n}");
+    }
+}
+
+#[test]
+fn a_per_key_profile_names_its_colour_slot_in_byte_fifty_two() {
+    let settings = reply("p2", &Request::ReadSettings(profile(2))).profile_settings();
+    let slot = ColourSlot::new(3).unwrap_or_else(|| panic!("colour slot 3"));
+
+    let per_key = settings.with_per_key(slot);
+
+    assert_eq!(per_key.colour_slot(), Some(slot));
+    assert_eq!(per_key.lighting().effect, Effect::PER_KEY);
+    let payload = per_key.write_payload();
+    assert_eq!((payload[8], payload[52]), (14, 3));
+    let mut untouched = settings.write_payload();
+    untouched[8] = 14;
+    untouched[52] = 3;
+    assert_eq!(payload, untouched);
+
+    let solid = Lighting {
+        effect: Effect::SOLID,
+        ..per_key.lighting()
+    };
+    assert_eq!(per_key.with_lighting(&solid, 5).colour_slot(), None);
 }
