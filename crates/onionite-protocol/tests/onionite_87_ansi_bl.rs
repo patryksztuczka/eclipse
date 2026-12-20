@@ -1,24 +1,21 @@
 use onionite_protocol::{
-    Action, Direction, Effect, FirmwareCode, Layer, Lighting, Profile, Reply, ReplyError, Request, Rgb,
-    factory_keymap, key_by_id,
+    Action, Direction, Effect, FirmwareCode, Layer, Lighting, Profile, Recording, Reply, ReplyError, Request,
+    Rgb, factory_keymap, key_by_id,
 };
 
 const FIXTURE: &str = include_str!("fixtures/onionite-87-ansi-bl.replies");
 
-fn report(name: &str) -> Vec<u8> {
-    let line = FIXTURE
-        .lines()
-        .find_map(|line| line.strip_prefix(name).and_then(|rest| rest.strip_prefix(' ')))
-        .unwrap_or_else(|| panic!("no reply named {name}"));
-    (0..line.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&line[i..i + 2], 16).unwrap_or_else(|e| panic!("{name}: {e}")))
-        .collect()
+fn recorded(name: &str) -> Reply {
+    Recording::parse(FIXTURE)
+        .unwrap_or_else(|e| panic!("fixture: {e}"))
+        .get(name)
+        .cloned()
+        .unwrap_or_else(|| panic!("no reply named {name}"))
 }
 
 fn reply(name: &str, request: &Request) -> Reply {
-    Reply::from_report(&report(name))
-        .and_then(|reply| reply.answering(request))
+    recorded(name)
+        .answering(request)
         .unwrap_or_else(|e| panic!("{name}: {e}"))
 }
 
@@ -115,7 +112,7 @@ fn lighting_reads_effect_levels_and_colors() {
 fn rewriting_unchanged_lighting_keeps_every_byte() {
     let record = reply("p1", &Request::ReadLighting(profile(1))).lighting_record();
     let rewritten = record.with_lighting(&record.lighting(), 5);
-    let mut expected = report("p1")[1..].to_vec();
+    let mut expected = recorded("p1").as_bytes().to_vec();
     expected[0] = 0x02;
     assert_eq!(rewritten.write_payload().to_vec(), expected);
 }
@@ -136,7 +133,7 @@ fn choosing_a_solid_color_turns_rainbow_off_for_that_effect() {
 
 #[test]
 fn a_reply_to_another_command_is_refused() {
-    let err = Reply::from_report(&report("p1k1")).and_then(|r| r.answering(&Request::ReadVersion));
+    let err = recorded("p1k1").answering(&Request::ReadVersion);
     assert_eq!(
         err,
         Err(ReplyError::WrongEcho {
@@ -148,8 +145,7 @@ fn a_reply_to_another_command_is_refused() {
 
 #[test]
 fn a_reply_for_another_layer_is_refused() {
-    let err = Reply::from_report(&report("p1k1"))
-        .and_then(|r| r.answering(&Request::ReadKeymap(profile(1), Layer::Fn)));
+    let err = recorded("p1k1").answering(&Request::ReadKeymap(profile(1), Layer::Fn));
     assert!(matches!(err, Err(ReplyError::WrongTarget { .. })));
 }
 

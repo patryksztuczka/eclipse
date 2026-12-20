@@ -1,6 +1,8 @@
 use std::sync::{Arc, Mutex};
 
-use onionite_protocol::{Action, Keymap, Layer, LightingRecord, Profile, Timing, factory_keymap};
+use onionite_protocol::{
+    Action, Keymap, Layer, LightingRecord, Profile, Recording, Request, Timing, factory_keymap,
+};
 use rune::{AppHandle, Tray};
 
 use crate::device::Worker;
@@ -46,6 +48,26 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
+    pub fn from_recording(recording: &Recording) -> Option<Snapshot> {
+        let read = |request: Request| recording.reply(&request);
+        let profiles = Profile::ALL.map(|profile| {
+            Some(ProfileState {
+                base: read(Request::ReadKeymap(profile, Layer::Base))?.keymap(),
+                fn_layer: read(Request::ReadKeymap(profile, Layer::Fn))?.keymap(),
+                lighting: read(Request::ReadLighting(profile))?.lighting_record(),
+            })
+        });
+        let [Some(p1), Some(p2), Some(p3)] = profiles else {
+            return None;
+        };
+        Some(Snapshot {
+            firmware: read(Request::ReadVersion)?.version().firmware,
+            timing: read(Request::ReadTiming)?.timing(),
+            active: read(Request::ReadActiveProfile)?.active_profile(),
+            profiles: [p1, p2, p3],
+        })
+    }
+
     pub fn profile(&self, profile: Profile) -> &ProfileState {
         &self.profiles[profile.index()]
     }

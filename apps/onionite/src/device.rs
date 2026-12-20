@@ -4,10 +4,10 @@ use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use onionite_hid::{Bus, Error, Keyboard};
-use onionite_protocol::{Keymap, Layer, LightingRecord, Profile, Reply, Request};
+use onionite_protocol::{Keymap, Layer, LightingRecord, Profile, Recording, Request};
 use rune::AppHandle;
 
-use crate::model::{Link, ProfileState, Saving, Snapshot, State};
+use crate::model::{Link, Saving, Snapshot, State};
 use crate::settings::AutoTarget;
 
 const TICK: Duration = Duration::from_millis(700);
@@ -123,11 +123,11 @@ impl Session {
     }
 
     fn connect(&mut self, kb: &Keyboard) -> Result<(), Error> {
-        let (mut snapshot, replies) = read_all(kb)?;
+        let (mut snapshot, recording) = read_all(kb)?;
         if !self.backed_up {
             self.backed_up = true;
             if let Some(dir) = &self.backups
-                && let Err(e) = write_backup(dir, &replies)
+                && let Err(e) = write_backup(dir, &recording)
             {
                 eprintln!("onionite: could not write a backup: {e}");
             }
@@ -228,85 +228,19 @@ fn same_target(a: &Command, b: &Command) -> bool {
     }
 }
 
-pub fn read_all(kb: &Keyboard) -> Result<(Snapshot, Vec<(String, Reply)>), Error> {
-    let mut replies = Vec::new();
-    let mut ask = |name: String, request: Request| -> Result<Reply, Error> {
-        let reply = kb.send(&request)?;
-        replies.push((name, reply.clone()));
-        Ok(reply)
-    };
-    let firmware = ask("ver".into(), Request::ReadVersion)?.version().firmware;
-    let timing = ask("time".into(), Request::ReadTiming)?.timing();
-    let active = ask("cur".into(), Request::ReadActiveProfile)?.active_profile();
-    let mut profiles = Vec::with_capacity(3);
-    for profile in Profile::ALL {
-        let n = profile.number();
-        let lighting = ask(format!("p{n}"), Request::ReadLighting(profile))?.lighting_record();
-        let base = ask(format!("p{n}k1"), Request::ReadKeymap(profile, Layer::Base))?.keymap();
-        let fn_layer = ask(format!("p{n}k2"), Request::ReadKeymap(profile, Layer::Fn))?.keymap();
-        profiles.push(ProfileState {
-            base,
-            fn_layer,
-            lighting,
-        });
+pub fn read_all(kb: &Keyboard) -> Result<(Snapshot, Recording), Error> {
+    let mut recording = Recording::default();
+    for (name, request) in Recording::reads() {
+        recording.push(name, kb.send(&request)?);
     }
-    let profiles: [ProfileState; 3] = profiles.try_into().map_err(|_| Error::NotConnected)?;
-    Ok((
-        Snapshot {
-            firmware,
-            timing,
-            active,
-            profiles,
-        },
-        replies,
-    ))
+    let snapshot = Snapshot::from_recording(&recording).ok_or(Error::NotConnected)?;
+    Ok((snapshot, recording))
 }
 
-pub fn parse_replies(text: &str) -> Vec<(String, Reply)> {
-    text.lines()
-        .filter_map(|line| {
-            let (name, hex) = line.split_once(' ')?;
-            let bytes: Option<Vec<u8>> = (0..hex.len())
-                .step_by(2)
-                .map(|i| hex.get(i..i + 2).and_then(|h| u8::from_str_radix(h, 16).ok()))
-                .collect();
-            Some((name.to_owned(), Reply::from_report(&bytes?).ok()?))
-        })
-        .collect()
-}
-
-pub fn snapshot_from(replies: &[(String, Reply)]) -> Option<Snapshot> {
-    let find = |name: &str| replies.iter().find(|(n, _)| n == name).map(|(_, r)| r);
-    let profiles = Profile::ALL.map(|profile| {
-        let n = profile.number();
-        Some(ProfileState {
-            base: find(&format!("p{n}k1"))?.keymap(),
-            fn_layer: find(&format!("p{n}k2"))?.keymap(),
-            lighting: find(&format!("p{n}"))?.lighting_record(),
-        })
-    });
-    let [Some(p1), Some(p2), Some(p3)] = profiles else {
-        return None;
-    };
-    Some(Snapshot {
-        firmware: find("ver")?.version().firmware,
-        timing: find("time")?.timing(),
-        active: find("cur")?.active_profile(),
-        profiles: [p1, p2, p3],
-    })
-}
-
-fn write_backup(dir: &Path, replies: &[(String, Reply)]) -> std::io::Result<()> {
+fn write_backup(dir: &Path, recording: &Recording) -> std::io::Result<()> {
     std::fs::create_dir_all(dir)?;
     let stamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
-    let mut text = String::new();
-    for (name, reply) in replies {
-        text.push_str(name);
-        text.push_str(" 07");
-        text.extend(reply.as_bytes().iter().map(|byte| format!("{byte:02x}")));
-        text.push('\n');
-    }
-    std::fs::write(dir.join(format!("onionite-{stamp}.replies")), text)
+    std::fs::write(dir.join(format!("onionite-{stamp}.replies")), recording.to_text())
 }

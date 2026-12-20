@@ -9,7 +9,7 @@ mod theme;
 mod tray;
 mod view;
 
-use onionite_protocol::{Layer, key_by_id};
+use onionite_protocol::{Layer, Recording, key_by_id};
 use rune::{App, AppSpec, Key, KeyEvent, Mods, Tx};
 
 use crate::model::{Link, State, Tab};
@@ -63,7 +63,9 @@ fn focus_the_tester(s: &mut State, focused: bool, tx: &mut Tx) {
 
 fn connected(s: &mut State) {
     s.link = Link::Connected;
-    s.snapshot = device::snapshot_from(&device::parse_replies(FIXTURE));
+    s.snapshot = Recording::parse(FIXTURE)
+        .ok()
+        .and_then(|recording| model::Snapshot::from_recording(&recording));
     s.editing = s.active().unwrap_or(model::FIRST_PROFILE);
 }
 
