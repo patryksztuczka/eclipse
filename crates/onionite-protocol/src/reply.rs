@@ -1,0 +1,125 @@
+use std::fmt;
+
+use crate::REPORT_ID;
+use crate::keymap::{KEYMAP_BYTES, Keymap};
+use crate::lighting::LightingRecord;
+use crate::request::{PAYLOAD_LEN, Profile, Request};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReplyError {
+    TooShort(usize),
+    WrongReportId(u8),
+    WrongEcho { expected: u8, got: u8 },
+    WrongTarget { expected: [u8; 2], got: [u8; 2] },
+}
+
+impl fmt::Display for ReplyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            ReplyError::TooShort(len) => write!(f, "the keyboard answered with {len} bytes"),
+            ReplyError::WrongReportId(id) => write!(f, "the keyboard answered on report {id:#04x}"),
+            ReplyError::WrongEcho { expected, got } => {
+                write!(
+                    f,
+                    "the keyboard answered command {got:#04x} instead of {expected:#04x}"
+                )
+            }
+            ReplyError::WrongTarget { expected, got } => {
+                write!(f, "the keyboard answered for {got:?} instead of {expected:?}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ReplyError {}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct DeviceVersion {
+    pub vendor_id: u16,
+    pub product_id: u16,
+    pub firmware: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Timing {
+    pub sleep_minutes: u8,
+    pub debounce_ms: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Reply {
+    bytes: [u8; PAYLOAD_LEN],
+}
+
+impl Reply {
+    pub fn from_report(report: &[u8]) -> Result<Reply, ReplyError> {
+        let Some((&id, rest)) = report.split_first() else {
+            return Err(ReplyError::TooShort(0));
+        };
+        if id != REPORT_ID {
+            return Err(ReplyError::WrongReportId(id));
+        }
+        let bytes: [u8; PAYLOAD_LEN] = rest
+            .get(..PAYLOAD_LEN)
+            .and_then(|b| b.try_into().ok())
+            .ok_or(ReplyError::TooShort(report.len()))?;
+        Ok(Reply { bytes })
+    }
+
+    pub fn answering(self, request: &Request) -> Result<Reply, ReplyError> {
+        let expected = request.command();
+        if self.bytes[0] != expected {
+            return Err(ReplyError::WrongEcho {
+                expected,
+                got: self.bytes[0],
+            });
+        }
+        let sent = request.encode();
+        let target = match request {
+            Request::ReadKeymap(..) | Request::WriteKeymap(..) => Some([sent[1], sent[2]]),
+            Request::ReadLighting(_) => Some([sent[1], 0]),
+            _ => None,
+        };
+        if let Some(expected) = target {
+            let got = [self.bytes[1], if expected[1] == 0 { 0 } else { self.bytes[2] }];
+            if got != expected {
+                return Err(ReplyError::WrongTarget { expected, got });
+            }
+        }
+        Ok(self)
+    }
+
+    pub fn as_bytes(&self) -> &[u8; PAYLOAD_LEN] {
+        &self.bytes
+    }
+
+    pub fn active_profile(&self) -> Option<Profile> {
+        Profile::from_index(self.bytes[1])
+    }
+
+    pub fn keymap(&self) -> Keymap {
+        let mut bytes = [0u8; KEYMAP_BYTES];
+        bytes.copy_from_slice(&self.bytes[7..7 + KEYMAP_BYTES]);
+        Keymap::from_bytes(bytes)
+    }
+
+    pub fn lighting_record(&self) -> LightingRecord {
+        LightingRecord::from_reply(self.bytes)
+    }
+
+    pub fn version(&self) -> DeviceVersion {
+        let word = |i: usize| u16::from_be_bytes([self.bytes[i], self.bytes[i + 1]]);
+        DeviceVersion {
+            vendor_id: word(9),
+            product_id: word(11),
+            firmware: word(13),
+        }
+    }
+
+    pub fn timing(&self) -> Timing {
+        Timing {
+            sleep_minutes: self.bytes[1],
+            debounce_ms: self.bytes[2],
+        }
+    }
+}

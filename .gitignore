@@ -18,3 +18,4 @@ apps/mobile/.expo/
 .DS_Store
 .dev/
 .repos/
+target/

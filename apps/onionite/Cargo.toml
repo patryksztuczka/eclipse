@@ -1,0 +1,15 @@
+[package]
+name = "onionite"
+description = "Configures a Dark Project Onionite keyboard and switches its profile per computer."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+onionite-protocol.workspace = true
+onionite-hid.workspace = true
+rune.workspace = true
+rune-kit.workspace = true
+
+[lints]
+workspace = true

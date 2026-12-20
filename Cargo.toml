@@ -1,0 +1,38 @@
+[workspace]
+resolver = "3"
+members = ["crates/onionite-protocol", "crates/onionite-hid", "apps/onionite", "xtask"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+rust-version = "1.99"
+
+[workspace.dependencies]
+onionite-protocol = { path = "crates/onionite-protocol" }
+onionite-hid = { path = "crates/onionite-hid" }
+hidapi = { version = "=2.6.7", default-features = false, features = ["macos-shared-device", "windows-native", "linux-static-hidraw"] }
+rune = { git = "https://github.com/anomalyco/rune", rev = "c736315a1a3552d199e91c5dae13bc91cba8a993" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "c736315a1a3552d199e91c5dae13bc91cba8a993", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+unused_must_use = "deny"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+dbg_macro = "deny"
+todo = "deny"
+unwrap_used = "deny"
+expect_used = "warn"
+print_stdout = "warn"
+let_underscore_must_use = "deny"
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true
