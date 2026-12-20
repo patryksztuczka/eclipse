@@ -337,7 +337,18 @@ fn handle<T: Transport>(
                 report(Event::WriteRefused(refusal));
                 return Ok(());
             }
-            for request in &requests {
+            let fn_layer = match &write {
+                // VENDOR: the Onionite V2 acknowledges a base layer write but keeps it only once the same profile's Fn layer is written after it, as CommonKeyboardSeries.ApplyKeyBinding always does.
+                Write::Keymap(profile, Layer::Base, _) => {
+                    let fn_layer = connection
+                        .keyboard
+                        .send(&Request::ReadKeymap(*profile, Layer::Fn))?
+                        .keymap();
+                    Some(Request::WriteKeymap(*profile, Layer::Fn, Box::new(fn_layer)))
+                }
+                _ => None,
+            };
+            for request in requests.iter().chain(&fn_layer) {
                 connection.keyboard.send(request)?;
             }
             read_back(connection, write, report)

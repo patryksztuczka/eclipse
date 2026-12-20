@@ -113,6 +113,8 @@ The vendor's panel for this family has no command to read or set the Windows or 
 
 ## Traps
 
+- A `0x03` write to a profile's base layer is acknowledged but not kept until a `0x03` write to the same profile's Fn layer follows it. The vendor's panel always writes both. The worker writes the Fn layer back after every base layer write.
+- A `0x83` reply carries the 192 keymap bytes and then 56 bytes left over from an earlier reply, often the start of the Fn layer. They are not part of the keymap.
 - The factory Fn layer in the vendor's JavaScript differs from what a new keyboard holds at Space, Insert and Home. `factory.rs` keeps the layer read from an untouched keyboard.
 - Action kind 11 appears on Fn + 1, 2, 3 and 4 with codes 1, 2, 3 and 6 and is not in the vendor panel. It is shown as an unknown action and left alone.
 - Speed is stored inverted (`5 − level`), and the breathing effect needs a flag the others leave at 8. `lighting.rs` hides both.
