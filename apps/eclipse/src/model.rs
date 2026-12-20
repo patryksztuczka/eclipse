@@ -373,6 +373,7 @@ impl State {
             Event::Unavailable(reason) => self.link = Link::Failed(reason),
             Event::Connected(snapshot) => {
                 self.link = Link::Connected;
+                self.editing = snapshot.active.unwrap_or(FIRST_PROFILE);
                 self.snapshot = Some(*snapshot);
                 self.notice = None;
                 self.per_key.clear();
@@ -450,6 +451,16 @@ mod tests {
         s.apply(Event::Connected(fixture_snapshot()));
         assert_eq!(s.notice, None);
         assert_eq!(s.link, Link::Connected);
+    }
+
+    #[test]
+    fn connecting_opens_the_profile_the_keyboard_uses() {
+        let mut s = state();
+        let snapshot = fixture_snapshot();
+        assert_ne!(snapshot.active, Some(FIRST_PROFILE));
+        let active = snapshot.active;
+        s.apply(Event::Connected(snapshot));
+        assert_eq!(Some(s.editing), active);
     }
 
     #[test]
