@@ -12,7 +12,7 @@ Run `cargo xtask setup` once per clone to install the Git hooks: `commit-msg` ch
 
 The app keeps its settings and the first backup of each keyboard in the platform's settings folder: `~/Library/Application Support/dev.onionite.app/` on macOS. The Profiles tab shows the backup folder on every platform. A backup is the list of replies in the fixture format, one `name hex` line each.
 
-"Open at login" registers the running binary as a login item. On macOS that works only for a bundled `.app`; from `cargo run` the Profiles tab shows the error.
+"Open at login" registers a login item that starts the app with `--background`. On Windows it is a `Run` registry value for the running executable. On macOS it needs the bundle: `cargo xtask bundle` builds `target/bundle/Onionite.app` with a LaunchAgent in `Contents/Library/LaunchAgents/`; move it to `/Applications`, open it from there, then turn the switch on. From `cargo run` the Profiles tab shows an error instead. The bundle is signed ad hoc, so macOS may ask to approve it in System Settings → General → Login Items.
 
 ## Seeing the UI without a keyboard
 

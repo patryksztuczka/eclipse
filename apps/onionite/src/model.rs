@@ -1,7 +1,7 @@
 use std::sync::{Arc, Mutex};
 
 use onionite_protocol::{Action, Keymap, Layer, LightingRecord, Profile, Timing, factory_keymap};
-use rune::Tray;
+use rune::{AppHandle, Tray};
 
 use crate::device::Worker;
 use crate::settings::Settings;
@@ -118,6 +118,7 @@ pub struct State {
     pub tester: Tester,
     pub settings: Settings,
     pub worker: Option<Worker>,
+    pub app: Option<AppHandle<State>>,
     pub tray: Arc<Mutex<Option<Tray>>>,
 }
 
@@ -150,6 +151,7 @@ impl State {
             tester: Tester::default(),
             settings,
             worker: None,
+            app: None,
             tray: Arc::new(Mutex::new(None)),
         }
     }

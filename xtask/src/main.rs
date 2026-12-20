@@ -11,7 +11,8 @@ fn main() -> ExitCode {
         Some("comments") => comments(&root),
         Some("setup") => setup(&root),
         Some("snap") => snap(&root),
-        _ => Err("usage: cargo xtask <verify | comments | setup | snap>".to_owned()),
+        Some("bundle") => bundle(&root),
+        _ => Err("usage: cargo xtask <verify | comments | setup | snap | bundle>".to_owned()),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -146,6 +147,91 @@ fn snap(root: &Path) -> Result<(), String> {
         )?;
     }
     eprintln!("xtask: pictures in {}", out.display());
+    Ok(())
+}
+
+const APP_ID: &str = "dev.onionite.app";
+
+fn info_plist(version: &str) -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>{APP_ID}</string>
+    <key>CFBundleName</key><string>Onionite</string>
+    <key>CFBundleDisplayName</key><string>Onionite</string>
+    <key>CFBundleExecutable</key><string>onionite</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>{version}</string>
+    <key>CFBundleVersion</key><string>{version}</string>
+    <key>LSMinimumSystemVersion</key><string>13.0</string>
+    <key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+"#
+    )
+}
+
+fn agent_plist() -> String {
+    format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>{APP_ID}.agent</string>
+    <key>BundleProgram</key><string>Contents/MacOS/onionite</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>Contents/MacOS/onionite</string>
+        <string>--background</string>
+    </array>
+    <key>AssociatedBundleIdentifiers</key><string>{APP_ID}</string>
+    <key>RunAtLoad</key><true/>
+</dict>
+</plist>
+"#
+    )
+}
+
+fn bundle(root: &Path) -> Result<(), String> {
+    if !cfg!(target_os = "macos") {
+        return Err("bundle builds a macOS .app; on other platforms run target/release/onionite".to_owned());
+    }
+    cargo(root, &["build", "--release", "--locked", "-p", "onionite"])?;
+    let app = root.join("target").join("bundle").join("Onionite.app");
+    let contents = app.join("Contents");
+    if app.exists() {
+        std::fs::remove_dir_all(&app).map_err(|e| e.to_string())?;
+    }
+    let write = |path: PathBuf, text: String| -> Result<(), String> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+        }
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))
+    };
+    write(contents.join("Info.plist"), info_plist(env!("CARGO_PKG_VERSION")))?;
+    write(
+        contents
+            .join("Library/LaunchAgents")
+            .join(format!("{APP_ID}.agent.plist")),
+        agent_plist(),
+    )?;
+    let binary = contents.join("MacOS").join("onionite");
+    std::fs::create_dir_all(contents.join("MacOS")).map_err(|e| e.to_string())?;
+    std::fs::copy(root.join("target/release/onionite"), &binary).map_err(|e| e.to_string())?;
+    let signed = Command::new("codesign")
+        .args(["--force", "--deep", "--sign", "-"])
+        .arg(&app)
+        .status()
+        .map_err(|e| format!("could not run codesign: {e}"))?;
+    if !signed.success() {
+        return Err("codesign failed".to_owned());
+    }
+    eprintln!(
+        "xtask: {} (move it to /Applications before turning on Open at login)",
+        app.display()
+    );
     Ok(())
 }
 

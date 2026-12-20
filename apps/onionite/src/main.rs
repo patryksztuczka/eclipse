@@ -1,5 +1,6 @@
 mod device;
 mod labels;
+mod login;
 mod model;
 mod presets;
 mod settings;
@@ -130,6 +131,7 @@ fn main() {
         let worker_app = handle.clone();
         handle.update(move |s, _| {
             s.tray = slot;
+            s.app = Some(worker_app.clone());
             s.worker = Some(device::spawn(
                 worker_app,
                 s.settings.target(),

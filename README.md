@@ -11,6 +11,7 @@ cargo run -p onionite            # open the panel; plug the keyboard in with its
 cargo xtask setup                # once per clone: Git hooks
 cargo xtask verify               # what CI runs
 cargo xtask snap                 # pictures of every screen in target/snaps/, no keyboard needed
+cargo xtask bundle               # macOS: target/bundle/Onionite.app, for Open at login
 ```
 
 How to use it is in [docs/user/onionite.md](docs/user/onionite.md). How the repository works is in [AGENTS.md](AGENTS.md) and [docs/](docs/README.md).

@@ -204,16 +204,7 @@ fn preferences(s: &State, p: Palette) -> El {
             "login",
             "Open at login",
             "Starts Onionite in the menu bar so the switch above happens without opening this window.",
-            widgets::toggle("login-toggle", login, p, |s: &mut State| {
-                let on = !s.settings.launch_at_login();
-                match rune::set_login_item(on) {
-                    Ok(_) => {
-                        s.settings.remember_launch_at_login(on);
-                        s.notice = None;
-                    }
-                    Err(e) => s.notice = Some(format!("Could not change the login item: {e}")),
-                }
-            }),
+            widgets::toggle("login-toggle", login, p, crate::login::toggle),
             p,
         ))
         .child(

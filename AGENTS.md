@@ -31,6 +31,7 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 | `cargo xtask snap` | renders every UI scene from the recorded replies to `target/snaps/*.png`, without a window or a keyboard |
 | `cargo xtask comments` | fails on a prose comment |
 | `cargo xtask setup` | installs the `commit-msg` and `pre-push` Git hooks |
+| `cargo xtask bundle` | macOS: a release build packed as `target/bundle/Onionite.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
 | `cargo run -p onionite -- --tree --scene keys` | prints the accessibility tree of a scene, for checking keys, labels and roles |
 
 The scenes are `keys`, `fn-layer`, `lighting`, `profiles` and `searching` (`apps/onionite/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
@@ -47,6 +48,7 @@ The scenes are `keys`, `fn-layer`, `lighting`, `profiles` and `searching` (`apps
 | a preset keymap change | `apps/onionite/src/presets.rs` |
 | a setting kept on this computer | `apps/onionite/src/settings.rs`, stored with `rune::prefs` |
 | the menu bar icon and menu | `apps/onionite/src/tray.rs` |
+| starting at login | `apps/onionite/src/login.rs`, and the bundle in `xtask` |
 | a UI state worth a picture | a scene in `apps/onionite/src/main.rs` and its name in `xtask/src/main.rs` |
 | a repository task | a subcommand in `xtask/src/main.rs` |
 | a term | the [Keyboard glossary](docs/internals/keyboard/GLOSSARY.md) |
