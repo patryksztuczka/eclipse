@@ -37,15 +37,38 @@ pub enum Event {
     LightingStored {
         profile: Profile,
         record: LightingRecord,
+        verified: bool,
     },
 }
 
 impl Event {
     pub fn problem(&self) -> Option<String> {
         match self {
-            Event::Unreadable(reason) => Some(format!("could not read the keyboard: {reason}")),
-            Event::Lost(reason) => Some(format!("lost the keyboard: {reason}")),
-            Event::BackupFailed(reason) => Some(format!("could not write a backup: {reason}")),
+            Event::Unavailable(reason) => Some(format!("The keyboard cannot be opened: {reason}")),
+            Event::Unreadable(reason) => Some(format!("Could not read the keyboard: {reason}")),
+            Event::Lost(reason) => Some(format!("Lost the keyboard: {reason}")),
+            Event::BackupFailed(reason) => Some(format!("Could not write a backup: {reason}")),
+            Event::KeymapStored {
+                profile,
+                layer,
+                verified: false,
+                ..
+            } => Some(format!(
+                "Profile {} kept a different {} keymap than the one written",
+                profile.number(),
+                match layer {
+                    Layer::Base => "base",
+                    Layer::Fn => "Fn",
+                }
+            )),
+            Event::LightingStored {
+                profile,
+                verified: false,
+                ..
+            } => Some(format!(
+                "Profile {} kept different lighting than the one written",
+                profile.number()
+            )),
             _ => None,
         }
     }
@@ -71,7 +94,7 @@ impl Worker {
 
     fn send(&self, command: Command) {
         if self.tx.send(command).is_err() {
-            eprintln!("onionite: the keyboard worker has stopped");
+            crate::log::line("The keyboard worker has stopped");
         }
     }
 }
@@ -79,7 +102,7 @@ impl Worker {
 pub fn spawn(app: AppHandle<State>, target: AutoTarget, backups: Option<PathBuf>) -> Worker {
     let report = move |event: Event| {
         if let Some(problem) = event.problem() {
-            eprintln!("onionite: {problem}");
+            crate::log::line(&problem);
         }
         app.update(move |s, tx| {
             let connected = matches!(event, Event::Connected(_));
@@ -108,7 +131,7 @@ fn start<P: Port>(
             Err(e) => report(Event::Unavailable(e.to_string())),
         });
     if let Err(e) = spawned {
-        eprintln!("onionite: could not start the keyboard worker: {e}");
+        crate::log::line(&format!("Could not start the keyboard worker: {e}"));
     }
     Worker { tx }
 }
@@ -119,6 +142,12 @@ struct Session<P> {
     target: AutoTarget,
     backups: Option<PathBuf>,
     backed_up: bool,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Absence {
+    Searching,
+    Unavailable(String),
 }
 
 struct Connection<T> {
@@ -139,7 +168,7 @@ impl<P: Port> Session<P> {
 
     fn run(mut self, rx: &Receiver<Command>, report: &mut impl FnMut(Event)) {
         let mut connection: Option<Connection<P::Transport>> = None;
-        let mut searching_shown = false;
+        let mut shown: Option<Absence> = None;
         loop {
             let commands = match rx.recv_timeout(self.tick) {
                 Ok(first) => coalesce(first, rx),
@@ -154,21 +183,27 @@ impl<P: Port> Session<P> {
                 if let Err(e) = outcome {
                     report(Event::Lost(e.to_string()));
                     connection = None;
-                    searching_shown = false;
+                    shown = None;
                 }
                 continue;
             }
-            match self.port.open() {
-                Ok(Some(keyboard)) => match self.connect(&keyboard, report) {
-                    Ok(active) => connection = Some(Connection { keyboard, active }),
-                    Err(e) => report(Event::Unreadable(e.to_string())),
-                },
-                Ok(None) if !searching_shown => {
-                    searching_shown = true;
-                    report(Event::Searching);
+            let absence = match self.port.open() {
+                Ok(Some(keyboard)) => {
+                    match self.connect(&keyboard, report) {
+                        Ok(active) => connection = Some(Connection { keyboard, active }),
+                        Err(e) => report(Event::Unreadable(e.to_string())),
+                    }
+                    continue;
                 }
-                Ok(None) => {}
-                Err(e) => report(Event::Unavailable(e.to_string())),
+                Ok(None) => Absence::Searching,
+                Err(e) => Absence::Unavailable(e.to_string()),
+            };
+            if shown.as_ref() != Some(&absence) {
+                report(match &absence {
+                    Absence::Searching => Event::Searching,
+                    Absence::Unavailable(reason) => Event::Unavailable(reason.clone()),
+                });
+                shown = Some(absence);
             }
         }
     }
@@ -179,14 +214,11 @@ impl<P: Port> Session<P> {
         report: &mut impl FnMut(Event),
     ) -> Result<Option<Profile>, Error> {
         let (mut snapshot, recording) = read_all(keyboard)?;
-        if !self.backed_up {
-            self.backed_up = true;
-            if let Some(dir) = &self.backups
-                && let Err(e) = write_backup(dir, &recording)
-            {
-                report(Event::BackupFailed(e.to_string()));
-            }
-        }
+        let backup = match &self.backups {
+            Some(dir) if !self.backed_up => write_backup(dir, &recording),
+            _ => Ok(()),
+        };
+        self.backed_up = true;
         if let Some(target) = self.target.get()
             && snapshot.active != Some(target)
         {
@@ -195,6 +227,9 @@ impl<P: Port> Session<P> {
         }
         let active = snapshot.active;
         report(Event::Connected(Box::new(snapshot)));
+        if let Err(e) = backup {
+            report(Event::BackupFailed(e.to_string()));
+        }
         Ok(active)
     }
 }
@@ -233,9 +268,14 @@ fn handle<T: Transport>(
             });
         }
         Command::WriteLighting(profile, record) => {
-            keyboard.send(&Request::WriteLighting(record))?;
-            let record = keyboard.send(&Request::ReadLighting(profile))?.lighting_record();
-            report(Event::LightingStored { profile, record });
+            keyboard.send(&Request::WriteLighting(record.clone()))?;
+            let stored = keyboard.send(&Request::ReadLighting(profile))?.lighting_record();
+            let verified = stored.lighting() == record.lighting();
+            report(Event::LightingStored {
+                profile,
+                record: stored,
+                verified,
+            });
         }
         Command::Select(profile) => {
             keyboard.send(&Request::SelectProfile(profile))?;
@@ -425,10 +465,8 @@ mod tests {
         }
     }
 
-    #[test]
-    fn written_lighting_is_read_back() {
-        let rig = Rig::connected();
-        let record = fixture_snapshot().profile(profile(3)).lighting.clone();
+    fn solid(n: u8) -> (LightingRecord, Lighting) {
+        let record = fixture_snapshot().profile(profile(n)).lighting.clone();
         let solid = Lighting {
             effect: Effect::SOLID,
             rainbow: false,
@@ -436,13 +474,37 @@ mod tests {
             direction: None,
             ..record.lighting()
         };
-        rig.worker
-            .write_lighting(profile(3), record.with_lighting(&solid, 5));
+        (record.with_lighting(&solid, 5), solid)
+    }
+
+    #[test]
+    fn written_lighting_is_read_back_and_verified() {
+        let rig = Rig::connected();
+        let (record, solid) = solid(3);
+        rig.worker.write_lighting(profile(3), record);
         match rig.next() {
-            Event::LightingStored { profile: p, record } if p == profile(3) => {
-                assert_eq!(record.lighting(), solid);
-            }
-            other => panic!("expected stored lighting, got {other:?}"),
+            Event::LightingStored {
+                profile: p,
+                record,
+                verified: true,
+            } if p == profile(3) => assert_eq!(record.lighting(), solid),
+            other => panic!("expected verified lighting, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_lighting_write_the_keyboard_ignores_is_reported_unverified() {
+        let rig = Rig::connected();
+        rig.port.ignore_next_write();
+        let (record, _) = solid(1);
+        rig.worker.write_lighting(profile(1), record);
+        match rig.next() {
+            Event::LightingStored {
+                record,
+                verified: false,
+                ..
+            } => assert_eq!(record, fixture_snapshot().profile(profile(1)).lighting),
+            other => panic!("expected unverified lighting, got {other:?}"),
         }
     }
 
@@ -520,6 +582,17 @@ mod tests {
         let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
         lines.sort();
         lines
+    }
+
+    #[test]
+    fn a_backup_that_cannot_be_written_is_reported_after_connecting() {
+        let file = std::env::temp_dir().join(format!("onionite-not-a-folder-{}", std::process::id()));
+        std::fs::write(&file, "").ok();
+        let rig = Rig::start(AutoTarget::default(), Some(file.join("backups")));
+        rig.connection();
+        let event = rig.next();
+        std::fs::remove_file(&file).ok();
+        assert!(matches!(event, Event::BackupFailed(_)), "{event:?}");
     }
 
     #[test]

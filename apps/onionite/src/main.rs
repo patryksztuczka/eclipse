@@ -1,5 +1,6 @@
 mod device;
 mod labels;
+mod log;
 mod login;
 mod model;
 mod presets;
@@ -137,6 +138,7 @@ fn main() {
         app = app.windowless();
     }
     if !headless() {
+        log::keep_in(settings::log_file());
         let handle = app.handle();
         let slot = tray::install(handle.clone());
         let worker_app = handle.clone();

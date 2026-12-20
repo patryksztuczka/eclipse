@@ -243,6 +243,7 @@ impl State {
     }
 
     pub fn apply(&mut self, event: Event) {
+        let problem = event.problem();
         match event {
             Event::Searching => {
                 self.link = Link::Searching;
@@ -252,8 +253,9 @@ impl State {
             Event::Connected(snapshot) => {
                 self.link = Link::Connected;
                 self.snapshot = Some(*snapshot);
+                self.notice = None;
             }
-            Event::Unreadable(_) | Event::Lost(_) | Event::BackupFailed(_) => {}
+            Event::Unreadable(_) | Event::Lost(_) | Event::BackupFailed(_) => self.notice = problem,
             Event::ActiveProfile(active) => {
                 if let Some(snapshot) = self.snapshot.as_mut() {
                     snapshot.active = active;
@@ -263,27 +265,74 @@ impl State {
                 profile,
                 layer,
                 keymap,
-                verified,
+                ..
             } => {
                 if let Some(snapshot) = self.snapshot.as_mut() {
                     *snapshot.profile_mut(profile).keymap_mut(layer) = keymap;
                 }
-                self.saving = if verified {
-                    Saving::Saved
-                } else {
-                    Saving::Failed("the keyboard kept a different keymap".into())
-                };
+                self.saving = problem.map_or(Saving::Saved, Saving::Failed);
             }
-            Event::LightingStored { profile, record } => {
+            Event::LightingStored { profile, record, .. } => {
                 if let Some(snapshot) = self.snapshot.as_mut() {
                     snapshot.profile_mut(profile).lighting = record;
                 }
-                self.saving = Saving::Saved;
+                self.saving = problem.map_or(Saving::Saved, Saving::Failed);
             }
         }
     }
 
     pub fn active(&self) -> Option<Profile> {
         self.snapshot.as_ref().and_then(|s| s.active)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use onionite_protocol::Recording;
+
+    use super::*;
+
+    fn state() -> State {
+        State::new(Settings::memory())
+    }
+
+    fn fixture_snapshot() -> Box<Snapshot> {
+        let recording = Recording::parse(crate::FIXTURE).unwrap_or_else(|e| panic!("fixture: {e}"));
+        Box::new(Snapshot::from_recording(&recording).unwrap_or_else(|| panic!("fixture snapshot")))
+    }
+
+    #[test]
+    fn a_lost_keyboard_leaves_a_notice_until_it_connects_again() {
+        let mut s = state();
+        s.apply(Event::Connected(fixture_snapshot()));
+        s.apply(Event::Lost("HID: device disconnected".into()));
+        s.apply(Event::Searching);
+        assert_eq!(
+            s.notice.as_deref(),
+            Some("Lost the keyboard: HID: device disconnected")
+        );
+        assert!(s.snapshot.is_none());
+        s.apply(Event::Connected(fixture_snapshot()));
+        assert_eq!(s.notice, None);
+        assert_eq!(s.link, Link::Connected);
+    }
+
+    #[test]
+    fn lighting_the_keyboard_did_not_keep_is_not_saved() {
+        let mut s = state();
+        s.apply(Event::Connected(fixture_snapshot()));
+        let record = fixture_snapshot().profile(FIRST_PROFILE).lighting.clone();
+        s.apply(Event::LightingStored {
+            profile: FIRST_PROFILE,
+            record: record.clone(),
+            verified: true,
+        });
+        assert_eq!(s.saving, Saving::Saved);
+        s.apply(Event::LightingStored {
+            profile: FIRST_PROFILE,
+            record,
+            verified: false,
+        });
+        assert!(matches!(s.saving, Saving::Failed(_)));
     }
 }

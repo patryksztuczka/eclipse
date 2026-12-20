@@ -37,7 +37,7 @@ pub fn install(app: AppHandle<State>) -> Slot {
     };
     match Tray::new(spec, on_event) {
         Ok(tray) => *lock(&slot) = Some(tray),
-        Err(e) => eprintln!("onionite: no menu bar icon: {e}"),
+        Err(e) => crate::log::line(&format!("No menu bar icon: {e}")),
     }
     slot
 }

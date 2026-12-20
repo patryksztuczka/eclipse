@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use onionite_protocol::Profile;
@@ -115,7 +115,7 @@ impl Settings {
     fn save_role(&mut self, profile: Profile) {
         let value = self.roles[profile.index()].map_or("", Role::key).to_owned();
         if let Err(e) = self.prefs.set(&role_key(profile), &value) {
-            eprintln!("onionite: could not save the profile role: {e:?}");
+            crate::log::line(&format!("Could not save the profile role: {e:?}"));
         }
     }
 
@@ -126,7 +126,7 @@ impl Settings {
     pub fn set_auto_switch(&mut self, on: bool) {
         self.auto_switch = on;
         if let Err(e) = self.prefs.set("auto_switch", &on) {
-            eprintln!("onionite: could not save auto switch: {e:?}");
+            crate::log::line(&format!("Could not save auto switch: {e:?}"));
         }
         self.target.set(self.compute_target());
     }
@@ -138,7 +138,7 @@ impl Settings {
     pub fn remember_launch_at_login(&mut self, on: bool) {
         self.launch_at_login = on;
         if let Err(e) = self.prefs.set("launch_at_login", &on) {
-            eprintln!("onionite: could not save launch at login: {e:?}");
+            crate::log::line(&format!("Could not save launch at login: {e:?}"));
         }
     }
 
@@ -157,10 +157,7 @@ impl Settings {
     }
 
     pub fn backup_dir(&self) -> Option<PathBuf> {
-        self.prefs
-            .path()
-            .and_then(|p| p.parent())
-            .map(|dir| dir.join("backups"))
+        folder(&self.prefs).map(|dir| dir.join("backups"))
     }
 
     pub fn profile_name(&self, profile: Profile) -> String {
@@ -169,6 +166,14 @@ impl Settings {
             None => format!("Profile {}", profile.number()),
         }
     }
+}
+
+pub fn log_file() -> Option<PathBuf> {
+    folder(&Prefs::open(APP_ID)).map(|dir| dir.join("onionite.log"))
+}
+
+fn folder(prefs: &Prefs) -> Option<PathBuf> {
+    prefs.path().and_then(Path::parent).map(Path::to_path_buf)
 }
 
 fn role_key(profile: Profile) -> String {
