@@ -44,7 +44,6 @@ fn toolbar(s: &State, p: Palette) -> El {
         .w_full()
         .gap(12.0)
         .items_center()
-        .child(crate::view::profile_picker(s, p))
         .child(widgets::segmented(
             "layer",
             vec![

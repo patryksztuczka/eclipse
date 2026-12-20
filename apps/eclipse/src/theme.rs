@@ -20,6 +20,7 @@ pub struct Palette {
     pub warn: Color,
     pub bad: Color,
     pub glow: Color,
+    pub scrim: Color,
 }
 
 pub fn palette() -> Palette {
@@ -41,6 +42,7 @@ pub fn palette() -> Palette {
         warn: oklch(0.82, 0.14, 80.0),
         bad: oklch(0.7, 0.18, 25.0),
         glow: oklch(0.82, 0.15, 80.0),
+        scrim: oklcha(0.08, 0.01, 285.0, 0.62),
     }
 }
 

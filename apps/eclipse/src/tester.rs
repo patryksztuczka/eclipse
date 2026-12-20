@@ -118,6 +118,7 @@ fn mods_label(mods: Mods) -> String {
 
 pub fn on_input(s: &mut State, input: &PhysicalInput, _: &mut Tx) -> bool {
     match input {
+        PhysicalInput::Key { .. } if s.dialog.is_some() => false,
         PhysicalInput::Key {
             key,
             mods,

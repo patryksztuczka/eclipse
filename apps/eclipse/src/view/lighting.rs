@@ -47,7 +47,6 @@ pub fn view(s: &State, p: Palette) -> El {
                 .w_full()
                 .gap(12.0)
                 .items_center()
-                .child(crate::view::profile_picker(s, p))
                 .child(row().key("spacer").grow(1.0))
                 .child(
                     text("Each profile keeps its own lighting.")

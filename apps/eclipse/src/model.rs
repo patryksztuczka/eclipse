@@ -5,9 +5,10 @@ use eclipse_protocol::{
     Action, ColourSlot, Keymap, Layer, Layout, Model, PerKeyColours, Profile, ProfileSettings, Recording,
     Request, Timing, factory_keymap,
 };
-use rune::{AppHandle, Tray};
+use rune::{AppHandle, TextEdit, Tray};
 
 use crate::device::{Event, Worker, Write};
+use crate::presets;
 use crate::settings::{Role, Settings};
 use crate::tester::Tester;
 
@@ -149,7 +150,12 @@ impl Snapshot {
 pub enum Tab {
     Keys,
     Lighting,
-    Profiles,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Dialog {
+    Profile { profile: Profile, name: Box<TextEdit> },
+    Settings,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -206,6 +212,7 @@ pub struct State {
     pub link: Link,
     pub snapshot: Option<Snapshot>,
     pub tab: Tab,
+    pub dialog: Option<Dialog>,
     pub editing: Profile,
     pub layer: Layer,
     pub selected: Option<usize>,
@@ -225,6 +232,7 @@ impl std::fmt::Debug for State {
         f.debug_struct("State")
             .field("link", &self.link)
             .field("tab", &self.tab)
+            .field("dialog", &self.dialog)
             .field("editing", &self.editing)
             .field("layer", &self.layer)
             .field("selected", &self.selected)
@@ -240,6 +248,7 @@ impl State {
             link: Link::Searching,
             snapshot: None,
             tab: Tab::Keys,
+            dialog: None,
             editing: FIRST_PROFILE,
             layer: Layer::Base,
             selected: None,
@@ -341,6 +350,126 @@ impl State {
         }
     }
 
+    pub fn in_use(&self, profile: Profile) -> bool {
+        let named = self.settings.role(profile).is_some() || self.settings.name(profile).is_some();
+        named
+            || self.snapshot.as_ref().is_some_and(|snapshot| {
+                let state = snapshot.profile(profile);
+                snapshot.active == Some(profile)
+                    || Layer::ALL
+                        .into_iter()
+                        .any(|layer| presets::changed_keys(state.keymap(layer), layer) > 0)
+            })
+    }
+
+    pub fn profiles_in_use(&self) -> Vec<Profile> {
+        Profile::ALL.into_iter().filter(|p| self.in_use(*p)).collect()
+    }
+
+    pub fn free_profile(&self) -> Option<Profile> {
+        Profile::ALL.into_iter().find(|p| !self.in_use(*p))
+    }
+
+    pub fn use_profile(&mut self, profile: Profile) {
+        self.editing = profile;
+        self.select_profile(profile);
+    }
+
+    pub fn new_profile(&mut self) {
+        if !self.writable() {
+            return;
+        }
+        let Some(profile) = self.free_profile() else {
+            return;
+        };
+        self.settings
+            .set_name(profile, &format!("Profile {}", profile.number()));
+        self.use_profile(profile);
+        self.edit_profile(profile);
+        crate::tray::refresh(self);
+    }
+
+    pub fn edit_profile(&mut self, profile: Profile) {
+        let name = self.settings.name(profile).unwrap_or_default();
+        self.dialog = Some(Dialog::Profile {
+            profile,
+            name: Box::new(TextEdit::new(name)),
+        });
+    }
+
+    pub fn open_settings(&mut self) {
+        self.dialog = Some(Dialog::Settings);
+    }
+
+    pub fn close_dialog(&mut self) {
+        if let Some(Dialog::Profile { profile, name }) = self.dialog.take() {
+            self.settings.set_name(profile, &name.text);
+            crate::tray::refresh(self);
+        }
+    }
+
+    pub fn toggle_role(&mut self, profile: Profile, role: Role) {
+        let next = if self.settings.role(profile) == Some(role) {
+            None
+        } else {
+            Some(role)
+        };
+        self.settings.set_role(profile, next);
+        crate::tray::refresh(self);
+    }
+
+    pub fn set_mac_layout(&mut self, profile: Profile, on: bool) {
+        let Some(base) = self
+            .snapshot
+            .as_ref()
+            .map(|snapshot| snapshot.profile(profile).base.clone())
+        else {
+            return;
+        };
+        let keymap = if on {
+            presets::with_mac_layout(&base)
+        } else {
+            presets::without_mac_layout(&base)
+        };
+        if keymap != base {
+            self.replace_keymap(profile, Layer::Base, keymap);
+        }
+    }
+
+    pub fn restore_factory_keys(&mut self, profile: Profile) {
+        for layer in Layer::ALL {
+            let current = self
+                .snapshot
+                .as_ref()
+                .map(|snapshot| snapshot.profile(profile).keymap(layer).clone());
+            if let Some(current) = current {
+                let factory = factory_keymap(layer, &current);
+                if factory != current {
+                    self.replace_keymap(profile, layer, factory);
+                }
+            }
+        }
+    }
+
+    pub fn remove_profile(&mut self, profile: Profile) {
+        if !self.writable() {
+            return;
+        }
+        self.restore_factory_keys(profile);
+        self.settings.set_name(profile, "");
+        self.settings.set_role(profile, None);
+        if matches!(&self.dialog, Some(Dialog::Profile { profile: open, .. }) if *open == profile) {
+            self.dialog = None;
+        }
+        let was_active = self.active() == Some(profile);
+        if (was_active || self.editing == profile)
+            && let Some(other) = self.profiles_in_use().into_iter().find(|p| *p != profile)
+        {
+            self.use_profile(other);
+        }
+        crate::tray::refresh(self);
+    }
+
     pub fn colour_slot(&self) -> Option<ColourSlot> {
         self.snapshot
             .as_ref()
@@ -366,6 +495,9 @@ impl State {
         let problem = event.problem();
         match event {
             Event::Searching => {
+                if matches!(self.dialog, Some(Dialog::Profile { .. })) {
+                    self.close_dialog();
+                }
                 self.link = Link::Searching;
                 self.snapshot = None;
                 self.per_key.clear();
@@ -383,6 +515,9 @@ impl State {
             Event::ActiveProfile(active) => {
                 if let Some(snapshot) = self.snapshot.as_mut() {
                     snapshot.active = active;
+                }
+                if let Some(profile) = active {
+                    self.editing = profile;
                 }
             }
             Event::KeymapStored {
@@ -511,6 +646,89 @@ mod tests {
         ));
         s.apply(Event::Connected(fixture_snapshot()));
         assert!(s.per_key.is_empty());
+    }
+
+    fn profile(n: u8) -> Profile {
+        Profile::new(n).unwrap_or_else(|| panic!("profile {n}"))
+    }
+
+    fn connected() -> State {
+        let mut s = state();
+        s.apply(Event::Connected(fixture_snapshot()));
+        s
+    }
+
+    #[test]
+    fn a_profile_with_a_role_a_name_changed_keys_or_the_keyboards_choice_is_in_use() {
+        let mut s = connected();
+        assert_eq!(s.active(), Some(profile(2)));
+        assert_eq!(s.profiles_in_use(), vec![profile(1), profile(2)]);
+        assert_eq!(s.free_profile(), Some(profile(3)));
+        s.settings.set_role(profile(2), None);
+        assert!(s.in_use(profile(2)));
+        s.settings.set_name(profile(3), "Games");
+        assert_eq!(s.free_profile(), None);
+    }
+
+    #[test]
+    fn a_new_profile_takes_the_free_slot_and_opens_it_for_editing() {
+        let mut s = connected();
+        s.new_profile();
+        assert_eq!(s.editing, profile(3));
+        assert_eq!(s.settings.name(profile(3)), Some("Profile 3"));
+        assert!(matches!(&s.dialog, Some(Dialog::Profile { profile: p, .. }) if *p == profile(3)));
+        s.apply(Event::ActiveProfile(Some(profile(3))));
+        assert_eq!(s.profiles_in_use(), Profile::ALL.to_vec());
+        s.new_profile();
+        assert_eq!(s.free_profile(), None);
+    }
+
+    #[test]
+    fn the_name_typed_in_the_dialog_is_kept_when_it_closes() {
+        let mut s = connected();
+        s.edit_profile(profile(2));
+        if let Some(Dialog::Profile { name, .. }) = s.dialog.as_mut() {
+            name.replace_text("Work Mac");
+        }
+        s.close_dialog();
+        assert_eq!(s.dialog, None);
+        assert_eq!(s.settings.profile_name(profile(2)), "Work Mac");
+    }
+
+    #[test]
+    fn removing_a_profile_restores_its_keys_and_frees_its_slot() {
+        let mut s = connected();
+        let first = profile(1);
+        if let Some(base) = s.snapshot.as_ref().map(|snap| snap.profile(first).base.clone()) {
+            s.replace_keymap(first, Layer::Base, presets::with_mac_layout(&base));
+        }
+        s.settings.set_name(first, "Desk");
+        s.edit_profile(first);
+        s.remove_profile(first);
+        assert!(!s.in_use(first));
+        assert_eq!(s.free_profile(), Some(first));
+        assert_eq!(s.settings.role(first), None);
+        assert_eq!(s.dialog, None);
+    }
+
+    #[test]
+    fn the_keyboard_switching_profiles_moves_the_profile_being_edited() {
+        let mut s = connected();
+        s.apply(Event::ActiveProfile(Some(profile(1))));
+        assert_eq!(s.editing, profile(1));
+        s.apply(Event::ActiveProfile(None));
+        assert_eq!(s.editing, profile(1));
+    }
+
+    #[test]
+    fn an_unchecked_model_gets_no_new_profile() {
+        let mut s = state();
+        let unchecked = crate::fixture_snapshot("ALU87A Onionite V2 Stealth")
+            .unwrap_or_else(|| panic!("fixture snapshot"));
+        s.apply(Event::Connected(Box::new(unchecked)));
+        s.new_profile();
+        assert_eq!(s.settings.name(profile(3)), None);
+        assert_eq!(s.dialog, None);
     }
 
     #[test]

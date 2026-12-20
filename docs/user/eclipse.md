@@ -22,23 +22,37 @@ The picture names modifiers the way the Profile's computer does: Win and Alt on 
 
 **Fn layer** shows what each key does while you hold Fn, the key with the Dark Project logo right of the right Alt.
 
-The three profile buttons choose which Profile you are editing. The one with **●** is the one the keyboard uses now; **Use on keyboard** switches to the one you are editing.
+## Profiles
+
+The keyboard holds three Profiles. The menu at the top right shows the one it uses now; open it to switch to another. Switching changes the keyboard at once, and the Keys and Lighting tabs then show that Profile.
+
+**New profile** in the same menu takes a free slot and opens it for editing. When all three are in use, the menu says so.
+
+**Edit** in the menu opens the Profile you are on:
+
+- **Name**: what the menu and the menu bar icon call it. Leave it empty and the Profile is called **Mac** or **Windows** after the computer it is used with, or **Profile 1** to **Profile 3**.
+- **Used with**: Windows or Mac. Each one belongs to one Profile.
+- **Mac layout**: puts ⌘ Command next to the space bar and ⌥ Option outside it.
+- **Restore factory keys**: resets both layers of the Profile. Lighting is not touched.
+- **Remove profile**: restores its keys, forgets its name and computer, and frees the slot. If the keyboard was using it, Eclipse switches to another Profile.
+
+The name and the computer a Profile is used with are kept on this computer, not on the keyboard.
 
 ## Typing Polish letters on a Mac
 
 1. Leave the keyboard's own Mac mode off: press Fn + W once. (Fn + M turns it on, and it moves Command onto the right Alt, which breaks Polish letters.)
-2. In **Profiles**, mark one Profile as **Mac** and press **Apply Mac layout** on it. Command now sits next to the space bar and Option outside it, as on a Mac keyboard. The right Alt stays Option, so with the macOS **Polski** input source it types `ą ć ę ł ń ó ś ź ż` the same way AltGr does on Windows.
+2. Pick the Profile you want for the Mac in the menu at the top right, open **Edit**, choose **Mac** under **Used with** and turn on **Mac layout**. Command now sits next to the space bar and Option outside it, as on a Mac keyboard. The right Alt stays Option, so with the macOS **Polski** input source it types `ą ć ę ł ń ó ś ź ż` the same way AltGr does on Windows.
 3. Mark another Profile as **Windows** and leave its keys alone.
 
-**Undo Mac layout** puts the two keys back.
+Turn **Mac layout** off to put the two keys back.
 
 ## Switching between computers
 
-The keyboard remembers which Profile it uses when you plug it into another computer. Turn on **Switch profile when the keyboard connects** in **Profiles** and Eclipse selects this computer's Profile whenever the keyboard appears, for example the Mac Profile when you plug it into the Mac. Turn on **Open at login** so that happens without opening the window.
+The keyboard remembers which Profile it uses when you plug it into another computer. Open **Settings** (the gear at the top right) and turn on **Switch profile when the keyboard connects**: Eclipse then selects this computer's Profile whenever the keyboard appears, for example the Mac Profile when you plug it into the Mac. Turn on **Open at login** so that happens without opening the window.
 
 On a computer without Eclipse, switch Profiles from the keyboard: give a key on the Fn layer the **Next profile** action (Keys tab, Fn layer, Special).
 
-The menu bar icon lists the Profiles and switches between them without opening the window.
+The menu bar icon lists the Profiles in use and switches between them without opening the window.
 
 ## Lighting
 
@@ -52,4 +66,4 @@ The **Live test** box on the Keys tab lists each key you press while the window 
 
 ## Restoring the factory layout
 
-**Restore factory keys** in **Profiles** resets both layers of one Profile. Lighting is not touched. The first time Eclipse meets your keyboard it saves a copy of everything on it; the Profiles tab shows the folder.
+**Restore factory keys** in **Edit** resets both layers of one Profile. Lighting is not touched. The first time Eclipse meets your keyboard it saves a copy of everything on it; **Settings** shows the folder.

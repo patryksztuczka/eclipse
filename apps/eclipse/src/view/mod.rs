@@ -1,13 +1,14 @@
 pub mod keyboard;
 pub mod keys;
 pub mod lighting;
-pub mod profiles;
+pub mod profile;
+pub mod settings;
 pub mod widgets;
 
 use eclipse_protocol::Profile;
-use rune::{Align, Cx, El, ScrollSpec, col, el, row, text};
+use rune::{Align, Cx, El, HasPopup, PopupItem, PopupMenu, ScrollSpec, Tx, col, el, icon, row, text};
 
-use crate::model::{Link, Saving, State, Tab};
+use crate::model::{Dialog, Link, Saving, State, Tab};
 use crate::theme::{Palette, palette};
 use widgets::{BODY, HERO, SMALL, TITLE};
 
@@ -43,10 +44,17 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                             _ if s.snapshot.is_none() => waiting(s, p),
                             Tab::Keys => keys::view(s, p),
                             Tab::Lighting => lighting::view(s, p),
-                            Tab::Profiles => profiles::view(s, p),
                         }),
                 ),
         )
+        .children(dialog(s, p))
+}
+
+fn dialog(s: &State, p: Palette) -> Option<El> {
+    Some(match s.dialog.as_ref()? {
+        Dialog::Profile { profile, name } => profile::view(s, *profile, name, p),
+        Dialog::Settings => settings::view(s, p),
+    })
 }
 
 fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
@@ -63,21 +71,112 @@ fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
         .child(text("Eclipse").key("brand").font(HERO).color(p.text))
         .child(widgets::segmented(
             "tabs",
-            [
-                (Tab::Keys, "Keys"),
-                (Tab::Lighting, "Lighting"),
-                (Tab::Profiles, "Profiles"),
-            ]
-            .into_iter()
-            .map(|(tab, label)| {
-                let f: Box<dyn Fn(&mut State)> = Box::new(move |s: &mut State| s.tab = tab);
-                (label.to_owned(), s.tab == tab, f)
-            })
-            .collect(),
+            [(Tab::Keys, "Keys"), (Tab::Lighting, "Lighting")]
+                .into_iter()
+                .map(|(tab, label)| {
+                    let f: Box<dyn Fn(&mut State)> = Box::new(move |s: &mut State| s.tab = tab);
+                    (label.to_owned(), s.tab == tab, f)
+                })
+                .collect(),
             p,
         ))
         .child(row().key("spacer").grow(1.0))
         .child(not_saved(s, p))
+        .child(profile_trigger(s, p))
+        .child(
+            row()
+                .key("settings")
+                .role("button")
+                .label("Settings")
+                .help("Settings")
+                .size(32.0, 32.0)
+                .center()
+                .radius(8.0)
+                .fill(p.raised)
+                .border(1.0, p.line)
+                .hover_fill(p.cap_hover)
+                .on_press(widgets::press(|s: &mut State| s.open_settings()))
+                .child(icon(&widgets::GEAR, 16.0).color(p.muted)),
+        )
+}
+
+const PROFILE_MENU: &str = "profile-menu";
+
+fn profile_trigger(s: &State, p: Palette) -> El {
+    if s.snapshot.is_none() {
+        return row().key(PROFILE_MENU);
+    }
+    let live = s.active() == Some(s.editing);
+    let name = s.settings.profile_name(s.editing);
+    row()
+        .key(PROFILE_MENU)
+        .role("button")
+        .label(format!("Profile: {name}"))
+        .has_popup(HasPopup::Menu)
+        .h(32.0)
+        .pl(12.0)
+        .pr(8.0)
+        .gap(8.0)
+        .items_center()
+        .radius(8.0)
+        .fill(p.raised)
+        .border(1.0, p.line)
+        .hover_fill(p.cap_hover)
+        .on_press(|s: &mut State, tx: &mut Tx| {
+            tx.popup_menu(profile_menu(s), PROFILE_MENU, |s: &mut State, picked, tx| {
+                if let Some(picked) = picked {
+                    pick(s, picked);
+                }
+                widgets::settle(s, tx);
+            });
+        })
+        .children(live.then(|| widgets::dot("live", p.good)))
+        .child(text(name).key("name").font(widgets::STRONG).color(p.text))
+        .child(icon(&widgets::CHEVRON_DOWN, 16.0).color(p.muted))
+}
+
+fn profile_menu(s: &State) -> PopupMenu {
+    let active = s.active();
+    let menu = s
+        .profiles_in_use()
+        .into_iter()
+        .fold(PopupMenu::new(), |menu, profile| {
+            menu.item(
+                PopupItem::new(
+                    format!("use-{}", profile.number()),
+                    s.settings.profile_name(profile),
+                )
+                .checked(active == Some(profile)),
+            )
+        });
+    let free = s.free_profile().is_some();
+    let new = if free {
+        "New profile"
+    } else {
+        "New profile (the keyboard holds 3)"
+    };
+    menu.separator()
+        .item(PopupItem::new("new", new).enabled(free && s.writable()))
+        .item(PopupItem::new(
+            "edit",
+            format!("Edit “{}”…", s.settings.profile_name(s.editing)),
+        ))
+}
+
+fn pick(s: &mut State, picked: &str) {
+    match picked {
+        "new" => s.new_profile(),
+        "edit" => s.edit_profile(s.editing),
+        other => {
+            if let Some(profile) = other
+                .strip_prefix("use-")
+                .and_then(|n| n.parse().ok())
+                .and_then(Profile::new)
+            {
+                s.use_profile(profile);
+            }
+        }
+    }
 }
 
 fn not_saved(s: &State, p: Palette) -> El {
@@ -256,41 +355,4 @@ fn hints(p: Palette) -> El {
                     )
             }),
         )
-}
-
-pub fn profile_picker(s: &State, p: Palette) -> El {
-    let active = s.active();
-    row()
-        .key("profile-picker")
-        .gap(6.0)
-        .children(Profile::ALL.into_iter().map(|profile| {
-            let name = s.settings.profile_name(profile);
-            let live = active == Some(profile);
-            widgets::chip(
-                format!("profile-{}", profile.number()),
-                if live { format!("{name}  ●") } else { name },
-                s.editing == profile,
-                p,
-                move |s: &mut State| {
-                    s.editing = profile;
-                },
-            )
-            .help(if live {
-                "Active on the keyboard right now"
-            } else {
-                "Edit this profile"
-            })
-        }))
-        .child(if s.snapshot.is_some() && active != Some(s.editing) {
-            let editing = s.editing;
-            widgets::button(
-                "use-profile",
-                "Use on keyboard",
-                false,
-                p,
-                move |s: &mut State| s.select_profile(editing),
-            )
-        } else {
-            text("").key("use-profile").font(SMALL)
-        })
 }

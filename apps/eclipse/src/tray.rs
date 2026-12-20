@@ -12,11 +12,7 @@ pub fn install(app: AppHandle<State>) -> Slot {
     let slot: Slot = Arc::new(Mutex::new(None));
     let spec = TraySpec::new(APP_ID, "Eclipse", icon())
         .tooltip("Eclipse")
-        .menu(menu(
-            None,
-            &["Profile 1".into(), "Profile 2".into(), "Profile 3".into()],
-            false,
-        ));
+        .menu(menu(None, &[], false));
     let on_event = move |event: TrayEvent| match event {
         TrayEvent::Activate { token: Some(token) } => app.activate(token),
         TrayEvent::Activate { token: None } => app.open(),
@@ -29,7 +25,7 @@ pub fn install(app: AppHandle<State>) -> Slot {
                     .and_then(|n| n.parse().ok())
                     .and_then(Profile::new)
                 {
-                    app.update(move |s, _| s.select_profile(profile));
+                    app.update(move |s, _| s.use_profile(profile));
                 }
             }
         },
@@ -49,25 +45,28 @@ fn lock(slot: &Slot) -> std::sync::MutexGuard<'_, Option<Tray>> {
 pub fn refresh(s: &State) {
     let guard = lock(&s.tray);
     let Some(tray) = guard.as_ref() else { return };
-    let names = Profile::ALL.map(|p| s.settings.profile_name(p));
+    let profiles: Vec<(Profile, String)> = s
+        .profiles_in_use()
+        .into_iter()
+        .map(|p| (p, s.settings.profile_name(p)))
+        .collect();
     let connected = s.link == Link::Connected && s.snapshot.is_some();
     let active = s.active();
-    tray.set_menu(menu(active, &names, connected));
+    tray.set_menu(menu(active, &profiles, connected));
     tray.set_tooltip(match active {
-        Some(profile) if connected => format!("Eclipse · {}", names[profile.index()]),
+        Some(profile) if connected => format!("Eclipse · {}", s.settings.profile_name(profile)),
         _ => "Eclipse · keyboard not connected".to_owned(),
     });
 }
 
-fn menu(active: Option<Profile>, names: &[String], connected: bool) -> Vec<TrayItem> {
+fn menu(active: Option<Profile>, profiles: &[(Profile, String)], connected: bool) -> Vec<TrayItem> {
     let mut items = vec![TrayItem::action("open", "Open Eclipse…"), TrayItem::Separator];
     if connected {
-        for profile in Profile::ALL {
-            let name = names.get(profile.index()).cloned().unwrap_or_default();
+        for (profile, name) in profiles {
             items.push(TrayItem::check(
                 format!("profile-{}", profile.number()),
-                name,
-                active == Some(profile),
+                name.clone(),
+                active == Some(*profile),
             ));
         }
     } else {

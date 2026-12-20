@@ -162,9 +162,14 @@ fn movement_keys_lit() -> PerKeyColours {
     colours
 }
 
-fn scene_profiles(s: &mut State) {
+fn scene_profile(s: &mut State) {
     connected(s);
-    s.tab = Tab::Profiles;
+    s.edit_profile(s.editing);
+}
+
+fn scene_settings(s: &mut State) {
+    connected(s);
+    s.open_settings();
 }
 
 fn scene_unchecked(s: &mut State) {
@@ -179,12 +184,13 @@ fn scene_unavailable(s: &mut State) {
 
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 8] = [
+const SCENES: [Scene; 9] = [
     ("keys", scene_keys),
     ("fn-layer", scene_fn_layer),
     ("lighting", scene_lighting),
     ("per-key", scene_per_key),
-    ("profiles", scene_profiles),
+    ("profile", scene_profile),
+    ("settings", scene_settings),
     ("unchecked", scene_unchecked),
     ("searching", scene_searching),
     ("unavailable", scene_unavailable),

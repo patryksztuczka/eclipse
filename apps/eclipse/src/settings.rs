@@ -59,6 +59,7 @@ impl AutoTarget {
 pub struct Settings {
     prefs: Prefs,
     roles: [Option<Role>; 3],
+    names: [Option<String>; 3],
     auto_switch: bool,
     launch_at_login: bool,
     target: AutoTarget,
@@ -79,11 +80,13 @@ impl Settings {
             Some(key) => Role::from_key(&key),
             None => defaults[p.index()],
         });
+        let names = Profile::ALL.map(|p| prefs.get::<String>(&name_key(p)).and_then(|n| custom_name(&n)));
         let auto_switch = prefs.get::<bool>("auto_switch").unwrap_or(false);
         let launch_at_login = prefs.get::<bool>("launch_at_login").unwrap_or(false);
         let settings = Settings {
             prefs,
             roles,
+            names,
             auto_switch,
             launch_at_login,
             target: AutoTarget::default(),
@@ -116,6 +119,22 @@ impl Settings {
         let value = self.roles[profile.index()].map_or("", Role::key).to_owned();
         if let Err(e) = self.prefs.set(&role_key(profile), &value) {
             crate::log::line(&format!("Could not save the profile role: {e:?}"));
+        }
+    }
+
+    pub fn name(&self, profile: Profile) -> Option<&str> {
+        self.names[profile.index()].as_deref()
+    }
+
+    pub fn set_name(&mut self, profile: Profile, name: &str) {
+        let name = custom_name(name);
+        if self.names[profile.index()] == name {
+            return;
+        }
+        let value = name.clone().unwrap_or_default();
+        self.names[profile.index()] = name;
+        if let Err(e) = self.prefs.set(&name_key(profile), &value) {
+            crate::log::line(&format!("Could not save the profile name: {e:?}"));
         }
     }
 
@@ -161,9 +180,10 @@ impl Settings {
     }
 
     pub fn profile_name(&self, profile: Profile) -> String {
-        match self.role(profile) {
-            Some(role) => format!("{} · {}", profile.number(), role.label()),
-            None => format!("Profile {}", profile.number()),
+        match (self.name(profile), self.role(profile)) {
+            (Some(name), _) => name.to_owned(),
+            (None, Some(role)) => role.label().to_owned(),
+            (None, None) => format!("Profile {}", profile.number()),
         }
     }
 }
@@ -180,6 +200,15 @@ fn role_key(profile: Profile) -> String {
     format!("role.{}", profile.number())
 }
 
+fn name_key(profile: Profile) -> String {
+    format!("name.{}", profile.number())
+}
+
+fn custom_name(name: &str) -> Option<String> {
+    let name = name.trim();
+    (!name.is_empty()).then(|| name.to_owned())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -194,6 +223,18 @@ mod tests {
         settings.set_role(profile(3), Some(Role::Mac));
         assert_eq!(settings.role(profile(2)), None);
         assert_eq!(settings.profile_for(Role::Mac), Some(profile(3)));
+    }
+
+    #[test]
+    fn a_profile_is_named_by_its_own_name_then_its_role_then_its_number() {
+        let mut settings = Settings::memory();
+        assert_eq!(settings.profile_name(profile(2)), "Mac");
+        assert_eq!(settings.profile_name(profile(3)), "Profile 3");
+        settings.set_name(profile(2), "  Work Mac ");
+        assert_eq!(settings.profile_name(profile(2)), "Work Mac");
+        settings.set_name(profile(2), "   ");
+        assert_eq!(settings.name(profile(2)), None);
+        assert_eq!(settings.profile_name(profile(2)), "Mac");
     }
 
     #[test]
