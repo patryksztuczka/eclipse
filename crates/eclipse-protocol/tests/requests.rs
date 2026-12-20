@@ -211,3 +211,47 @@ fn a_reply_to_another_new_command_is_refused() {
         })
     );
 }
+
+fn one_of_each() -> Vec<Request> {
+    let colours = Box::new(PerKeyColours::default());
+    let modes = Box::new(RepeatModes::new([RepeatMode::Once; SLOTS]));
+    let fixture = include_str!("fixtures/onionite-87-ansi-bl.replies");
+    let recorded = eclipse_protocol::Recording::parse(fixture).unwrap_or_else(|e| panic!("fixture: {e}"));
+    let settings = recorded
+        .get("p1")
+        .unwrap_or_else(|| panic!("no p1"))
+        .profile_settings();
+    let keymap = recorded.get("p1k1").unwrap_or_else(|| panic!("no p1k1")).keymap();
+    vec![
+        Request::ReadActiveProfile,
+        Request::ReadVersion,
+        Request::ReadTiming,
+        Request::ReadSettings(profile(1)),
+        Request::ReadKeymap(profile(1), Layer::Base),
+        Request::ReadPerKeyColours(profile(1), colour_slot(1), PerKeyChunk::First),
+        Request::ReadMacro(macro_id(1)),
+        Request::ReadRepeatModes(profile(1), Layer::Base),
+        Request::ReadSnapTap(profile(1)),
+        Request::SelectProfile(profile(1)),
+        Request::WriteSettings(Box::new(settings)),
+        Request::WriteKeymap(profile(1), Layer::Base, Box::new(keymap)),
+        Request::WritePerKeyColours(profile(1), colour_slot(1), PerKeyChunk::First, colours),
+        Request::WriteMacro(macro_id(1), copy()),
+        Request::WriteRepeatModes(profile(1), Layer::Base, modes),
+        Request::WriteSnapTap(profile(1), wasd()),
+        Request::WriteTiming(Timing {
+            sleep_minutes: 0,
+            debounce_ms: 5,
+        }),
+    ]
+}
+
+#[test]
+fn only_the_commands_checked_on_a_keyboard_are_checked() {
+    let checked: Vec<u8> = one_of_each()
+        .iter()
+        .filter(|r| r.checked())
+        .map(Request::command)
+        .collect();
+    assert_eq!(checked, [0x81, 0x88, 0x8b, 0x82, 0x83, 0x01, 0x02, 0x03]);
+}

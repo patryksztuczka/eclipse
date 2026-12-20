@@ -95,6 +95,28 @@ impl Request {
         }
     }
 
+    pub fn checked(&self) -> bool {
+        match self {
+            Request::ReadActiveProfile
+            | Request::ReadVersion
+            | Request::ReadTiming
+            | Request::ReadSettings(_)
+            | Request::ReadKeymap(..)
+            | Request::SelectProfile(_)
+            | Request::WriteSettings(_)
+            | Request::WriteKeymap(..) => true,
+            Request::ReadPerKeyColours(..)
+            | Request::ReadMacro(_)
+            | Request::ReadRepeatModes(..)
+            | Request::ReadSnapTap(_)
+            | Request::WritePerKeyColours(..)
+            | Request::WriteMacro(..)
+            | Request::WriteRepeatModes(..)
+            | Request::WriteSnapTap(..)
+            | Request::WriteTiming(_) => false,
+        }
+    }
+
     pub fn writes(&self) -> bool {
         self.command() < 0x80
     }
