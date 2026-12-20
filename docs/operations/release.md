@@ -12,7 +12,7 @@ A release is a signed, notarized and stapled `Eclipse-<version>.dmg` with one un
    git push origin v0.1.0
    ```
 
-3. `.github/workflows/release.yml` runs on the tag. It refuses a tag that does not match the workspace version, runs `cargo xtask release` on a macOS runner and creates the GitHub Release with generated notes. Edit the notes on GitHub afterwards if they need more than the commit list.
+3. `.github/workflows/release.yml` runs on the tag. It refuses a tag that does not match the workspace version, runs `cargo xtask release` on a macOS runner and creates the GitHub Release with generated notes. Notarization usually takes minutes, but the account's first submission took 71, so the job allows 150. Edit the notes on GitHub afterwards if they need more than the commit list.
 
 A failed run leaves no release. Fix the cause, delete the tag (`git push origin :v0.1.0` and `git tag -d v0.1.0`), tag the fixed commit and push again.
 
