@@ -37,11 +37,22 @@ fn the_keyboard_reports_its_identity_and_firmware() {
 }
 
 #[test]
-fn the_active_profile_is_counted_from_zero() {
+fn the_active_profile_is_numbered_from_one() {
     assert_eq!(
         reply("cur", &Request::ReadActiveProfile).active_profile(),
-        Some(profile(3))
+        Some(profile(2))
     );
+}
+
+#[test]
+fn the_active_profile_is_the_number_that_selecting_it_sends() {
+    let mut lit_with_profile_3s_wave = [0u8; 256];
+    lit_with_profile_3s_wave[..6].copy_from_slice(&[0x07, 0x81, 0x03, 0x00, 0x00, 0x68]);
+    let active = Reply::from_report(&lit_with_profile_3s_wave)
+        .and_then(|r| r.answering(&Request::ReadActiveProfile))
+        .map(|r| r.active_profile());
+    assert_eq!(active, Ok(Some(profile(3))));
+    assert_eq!(Request::SelectProfile(profile(3)).encode()[1], 0x03);
 }
 
 #[test]

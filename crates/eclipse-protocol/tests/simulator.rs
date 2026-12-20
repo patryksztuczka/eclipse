@@ -75,7 +75,7 @@ fn selecting_a_profile_makes_it_active() {
     let mut simulator = simulator();
     assert_eq!(
         ask(&mut simulator, &Request::ReadActiveProfile).active_profile(),
-        Some(profile(3))
+        Some(profile(2))
     );
     ask(&mut simulator, &Request::SelectProfile(profile(1)));
     assert_eq!(
