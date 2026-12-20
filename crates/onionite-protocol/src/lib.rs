@@ -6,6 +6,7 @@ mod lighting;
 mod recording;
 mod reply;
 mod request;
+mod simulator;
 mod usage;
 
 pub use action::{Action, ConsumerCode, FirmwareCode, Mods, MouseButton, ProfileCycle};
@@ -16,6 +17,7 @@ pub use lighting::{Direction, Effect, Lighting, LightingRecord, MAX_LEVEL, Rgb};
 pub use recording::{Recording, RecordingError};
 pub use reply::{DeviceVersion, Reply, ReplyError, Timing};
 pub use request::{Layer, PAYLOAD_LEN, Profile, Request};
+pub use simulator::Simulator;
 pub use usage::{USAGES, Usage, usage_by_code, usage_by_id};
 
 pub const VENDOR_ID: u16 = 0x342d;

@@ -5,6 +5,8 @@ use crate::keymap::{KEYMAP_BYTES, Keymap};
 use crate::lighting::LightingRecord;
 use crate::request::{PAYLOAD_LEN, Profile, Request};
 
+pub(crate) const KEYMAP_START: usize = 7;
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReplyError {
     TooShort(usize),
@@ -66,6 +68,11 @@ impl Reply {
         Ok(Reply { bytes })
     }
 
+    pub(crate) fn echo(request: &Request, mut bytes: [u8; PAYLOAD_LEN]) -> Reply {
+        bytes[0] = request.command();
+        Reply { bytes }
+    }
+
     pub fn answering(self, request: &Request) -> Result<Reply, ReplyError> {
         let expected = request.command();
         if self.bytes[0] != expected {
@@ -99,8 +106,20 @@ impl Reply {
 
     pub fn keymap(&self) -> Keymap {
         let mut bytes = [0u8; KEYMAP_BYTES];
-        bytes.copy_from_slice(&self.bytes[7..7 + KEYMAP_BYTES]);
+        bytes.copy_from_slice(&self.bytes[KEYMAP_START..KEYMAP_START + KEYMAP_BYTES]);
         Keymap::from_bytes(bytes)
+    }
+
+    pub(crate) fn with_keymap(&self, keymap: &Keymap) -> Reply {
+        let mut bytes = self.bytes;
+        bytes[KEYMAP_START..KEYMAP_START + KEYMAP_BYTES].copy_from_slice(keymap.as_bytes());
+        Reply { bytes }
+    }
+
+    pub(crate) fn with_active_profile(&self, profile: Profile) -> Reply {
+        let mut bytes = self.bytes;
+        bytes[1] = profile.index_byte();
+        Reply { bytes }
     }
 
     pub fn lighting_record(&self) -> LightingRecord {

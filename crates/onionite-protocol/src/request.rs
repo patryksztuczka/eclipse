@@ -1,5 +1,6 @@
 use crate::keymap::{KEYMAP_BYTES, Keymap};
 use crate::lighting::LightingRecord;
+use crate::reply::KEYMAP_START;
 
 pub const PAYLOAD_LEN: usize = 255;
 
@@ -23,6 +24,10 @@ impl Profile {
 
     pub fn index(self) -> usize {
         usize::from(self.0 - 1)
+    }
+
+    pub(crate) fn index_byte(self) -> u8 {
+        self.0 - 1
     }
 }
 
@@ -91,7 +96,7 @@ impl Request {
             Request::WriteKeymap(profile, layer, keymap) => {
                 payload[1] = profile.number();
                 payload[2] = layer.wire();
-                payload[7..7 + KEYMAP_BYTES].copy_from_slice(keymap.as_bytes());
+                payload[KEYMAP_START..KEYMAP_START + KEYMAP_BYTES].copy_from_slice(keymap.as_bytes());
             }
         }
         payload
