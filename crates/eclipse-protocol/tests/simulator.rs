@@ -39,14 +39,21 @@ fn a_fresh_keyboard_answers_every_read_with_the_recorded_bytes() {
 }
 
 #[test]
-fn a_written_keymap_is_read_back() {
+fn a_base_layer_write_is_kept_only_once_the_fn_layer_is_written_after_it() {
     let mut simulator = simulator();
     let read = Request::ReadKeymap(profile(1), Layer::Base);
-    let mut keymap = ask(&mut simulator, &read).keymap();
+    let factory = ask(&mut simulator, &read).keymap();
+    let fn_layer = ask(&mut simulator, &Request::ReadKeymap(profile(1), Layer::Fn)).keymap();
+    let mut keymap = factory.clone();
     assert!(keymap.set(slot("AltLeft"), Action::Key(0xe3)));
     ask(
         &mut simulator,
         &Request::WriteKeymap(profile(1), Layer::Base, Box::new(keymap.clone())),
+    );
+    assert_eq!(ask(&mut simulator, &read).keymap(), factory);
+    ask(
+        &mut simulator,
+        &Request::WriteKeymap(profile(1), Layer::Fn, Box::new(fn_layer)),
     );
     assert_eq!(ask(&mut simulator, &read).keymap(), keymap);
 }

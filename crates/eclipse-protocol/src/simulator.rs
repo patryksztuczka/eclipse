@@ -11,6 +11,7 @@ pub struct Simulator {
     active: Profile,
     settings: [ProfileSettings; 3],
     keymaps: [[Keymap; 2]; 3],
+    staged_base: Option<(Profile, Keymap)>,
     written: Vec<(Request, Reply)>,
 }
 
@@ -34,6 +35,7 @@ impl Simulator {
             active,
             settings: [s1, s2, s3],
             keymaps: [[b1, f1], [b2, f2], [b3, f3]],
+            staged_base: None,
             written: Vec::new(),
         })
     }
@@ -64,8 +66,17 @@ impl Simulator {
                 }
                 Reply::echo(request, request.encode())
             }
-            Request::WriteKeymap(profile, layer, keymap) => {
-                self.keymaps[profile.index()][side(*layer)] = (**keymap).clone();
+            Request::WriteKeymap(profile, Layer::Base, keymap) => {
+                self.staged_base = Some((*profile, (**keymap).clone()));
+                Reply::echo(request, request.encode())
+            }
+            Request::WriteKeymap(profile, Layer::Fn, keymap) => {
+                self.keymaps[profile.index()][side(Layer::Fn)] = (**keymap).clone();
+                if let Some((staged, base)) = self.staged_base.take()
+                    && staged == *profile
+                {
+                    self.keymaps[profile.index()][side(Layer::Base)] = base;
+                }
                 Reply::echo(request, request.encode())
             }
             Request::WritePerKeyColours(profile, slot, chunk, _) => self.keep(
