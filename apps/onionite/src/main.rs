@@ -1,19 +1,136 @@
-use rune::tok::{self, type_};
-use rune::{AppSpec, Cx, El, col, text};
+mod device;
+mod labels;
+mod model;
+mod presets;
+mod settings;
+mod tester;
+mod theme;
+mod tray;
+mod view;
 
-#[derive(Default)]
-struct State;
+use onionite_protocol::{Layer, key_by_id};
+use rune::{App, AppSpec, Key, KeyEvent, Mods, Tx};
 
-fn view(_: &State, cx: &mut Cx<State>) -> El {
-    let t = tok::theme(cx.system_dark());
-    col()
-        .w_full()
-        .h_full()
-        .center()
-        .fill(t.bg)
-        .child(text("Onionite").font(type_::TITLE).color(t.text))
+use crate::model::{Link, State, Tab};
+use crate::settings::Settings;
+
+const HEADLESS_FLAGS: [&str; 10] = [
+    "--snap",
+    "--tree",
+    "--script",
+    "--list-scenes",
+    "--list-windows",
+    "--trace",
+    "--strip",
+    "--video",
+    "--html",
+    "--desktop",
+];
+
+const FIXTURE: &str =
+    include_str!("../../../crates/onionite-protocol/tests/fixtures/onionite-87-ansi-bl.replies");
+
+fn headless() -> bool {
+    std::env::args().any(|a| HEADLESS_FLAGS.contains(&a.as_str()))
 }
 
+fn init() -> State {
+    State::new(if headless() {
+        Settings::memory()
+    } else {
+        Settings::load()
+    })
+}
+
+fn on_key(_: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    match ev.key {
+        Key::Command('w') => tx.close_window(),
+        Key::Command('q') => tx.quit(),
+        _ => return false,
+    }
+    true
+}
+
+fn connected(s: &mut State) {
+    s.link = Link::Connected;
+    s.snapshot = device::snapshot_from(&device::parse_replies(FIXTURE));
+    s.editing = s.active().unwrap_or(model::FIRST_PROFILE);
+}
+
+fn scene_keys(s: &mut State) {
+    connected(s);
+    s.selected = key_by_id("AltLeft").map(|k| k.slot);
+    s.group = model::Group::Modifiers;
+    for (code, text) in [("KeyA", "a"), ("AltRight", ""), ("KeyA", "ą"), ("KeyL", "ł")] {
+        s.tester
+            .record(code.into(), Some(text.into()), Mods::NONE, true, false);
+        s.tester.record(code.into(), None, Mods::NONE, false, false);
+    }
+    s.tester.record(
+        "AltRight".into(),
+        None,
+        Mods {
+            alt: true,
+            ..Mods::NONE
+        },
+        true,
+        false,
+    );
+}
+
+fn scene_fn_layer(s: &mut State) {
+    connected(s);
+    s.layer = Layer::Fn;
+    s.selected = key_by_id("KeyM").map(|k| k.slot);
+    s.group = model::Group::Special;
+}
+
+fn scene_lighting(s: &mut State) {
+    connected(s);
+    s.tab = Tab::Lighting;
+}
+
+fn scene_profiles(s: &mut State) {
+    connected(s);
+    s.tab = Tab::Profiles;
+}
+
+fn scene_searching(_: &mut State) {}
+
+type Scene = (&'static str, fn(&mut State));
+
+const SCENES: [Scene; 5] = [
+    ("keys", scene_keys),
+    ("fn-layer", scene_fn_layer),
+    ("lighting", scene_lighting),
+    ("profiles", scene_profiles),
+    ("searching", scene_searching),
+];
+
 fn main() {
-    rune::run(AppSpec::new("Onionite", (640.0, 400.0), State::default, view));
+    let spec = AppSpec {
+        scenes: &SCENES,
+        on_key: Some(on_key),
+        min_size: Some((1080.0, 720.0)),
+        ..AppSpec::new("Onionite", (1120.0, 860.0), init, view::view)
+    };
+    let mut app = App::new(spec).keep_running();
+    if std::env::args().any(|a| a == "--background") {
+        app = app.windowless();
+    }
+    if !headless() {
+        let handle = app.handle();
+        let slot = tray::install(handle.clone());
+        let worker_app = handle.clone();
+        handle.update(move |s, _| {
+            s.tray = slot;
+            s.worker = Some(device::spawn(
+                worker_app,
+                s.settings.target(),
+                s.settings.backup_dir(),
+            ));
+            tray::refresh(s);
+        });
+    }
+    app.run();
 }

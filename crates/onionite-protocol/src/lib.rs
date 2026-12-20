@@ -11,7 +11,7 @@ pub use action::{Action, ConsumerCode, FirmwareCode, Mods, MouseButton, ProfileC
 pub use factory::factory_keymap;
 pub use keymap::{KEYMAP_BYTES, Keymap, SLOTS};
 pub use layout::{KEYS, PhysicalKey, key_by_id, key_in_slot};
-pub use lighting::{Direction, Effect, Lighting, LightingRecord, Rgb};
+pub use lighting::{Direction, Effect, Lighting, LightingRecord, MAX_LEVEL, Rgb};
 pub use reply::{DeviceVersion, Reply, ReplyError, Timing};
 pub use request::{Layer, PAYLOAD_LEN, Profile, Request};
 pub use usage::{USAGES, Usage, usage_by_code, usage_by_id};
