@@ -8,13 +8,13 @@ Download `Eclipse-<version>.dmg` from the project's GitHub Releases, open it and
 
 ## Which keyboards it writes to
 
-Eclipse recognises the Dark Project keyboards that the vendor's own panel drives: Onionite, Violet, Midnight, Daylight, Bushido, Celestial, Delta and Fuji. The header shows the name of the one you plugged in.
+Eclipse recognises the Dark Project keyboards that the vendor's own panel drives: Onionite, Violet, Midnight, Daylight, Bushido, Celestial, Delta and Fuji.
 
 So far Eclipse has been tried only on the Onionite V2. With any other model it reads and shows everything but changes nothing on the keyboard, and a yellow box says so. It does not switch Profiles on such a keyboard either. It cannot draw ISO keyboards yet, so the Keys tab shows no picture for them.
 
 ## Keys
 
-Open the **Keys** tab and click a key on the picture. The panel below lists what it can do, grouped as Modifiers, Letters & symbols, Navigation, F-keys, Media, Mouse and Special; click one and the keyboard has it a moment later. The header says **Saved on the keyboard** once the keyboard has confirmed the change.
+Open the **Keys** tab and click a key on the picture. The panel below lists what it can do, grouped as Modifiers, Letters & symbols, Navigation, F-keys, Media, Mouse and Special; click one and the keyboard has it a moment later. If the keyboard does not keep a change, the header says **Not saved**; hover it to see why.
 
 A purple dot marks a key that differs from the factory layout. **Reset** puts the selected key back.
 

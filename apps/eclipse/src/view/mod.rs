@@ -77,45 +77,13 @@ fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
             p,
         ))
         .child(row().key("spacer").grow(1.0))
-        .child(saving(s, p))
-        .child(link(s, p))
+        .child(not_saved(s, p))
 }
 
-fn link(s: &State, p: Palette) -> El {
-    let (label, color) = match (&s.link, &s.snapshot) {
-        (Link::Connected, Some(snapshot)) => {
-            let fw = snapshot.firmware;
-            (
-                format!(
-                    "{} · firmware {:x}.{:02x}",
-                    snapshot.identity.name(),
-                    fw >> 8,
-                    fw & 0xff
-                ),
-                if snapshot.identity.writable() {
-                    p.good
-                } else {
-                    p.warn
-                },
-            )
-        }
-        (Link::Failed(_), _) => ("Keyboard unavailable".to_owned(), p.bad),
-        _ => ("Looking for the keyboard…".to_owned(), p.warn),
-    };
-    widgets::badge("link", label, color, p)
-}
-
-fn saving(s: &State, p: Palette) -> El {
-    let (label, color) = match &s.saving {
-        Saving::Idle => return row().key("saving"),
-        Saving::Writing => ("Saving…", p.warn),
-        Saving::Saved => ("Saved on the keyboard", p.good),
-        Saving::Failed(_) => ("Not saved", p.bad),
-    };
-    let badge = widgets::badge("saving", label, color, p);
+fn not_saved(s: &State, p: Palette) -> El {
     match &s.saving {
-        Saving::Failed(why) => badge.help(why.clone()),
-        _ => badge,
+        Saving::Failed(why) => widgets::badge("saving", "Not saved", p.bad, p).help(why.clone()),
+        _ => row().key("saving"),
     }
 }
 
