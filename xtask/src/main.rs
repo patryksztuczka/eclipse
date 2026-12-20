@@ -382,6 +382,11 @@ fn universal_binary(root: &Path) -> Result<PathBuf, String> {
     Ok(universal)
 }
 
+fn image_size(du: &str) -> Option<String> {
+    let used: u64 = du.split_whitespace().next()?.parse().ok()?;
+    Some(format!("{}k", used * 3 / 2 + 20 * 1024))
+}
+
 fn disk_image(root: &Path, app: &Path, version: &str) -> Result<PathBuf, String> {
     let bundle = root.join("target").join("bundle");
     let staging = bundle.join("dmg");
@@ -395,6 +400,9 @@ fn disk_image(root: &Path, app: &Path, version: &str) -> Result<PathBuf, String>
         &["-s", "/Applications", text(&staging.join("Applications"))?],
     )?;
     let dmg = bundle.join(format!("Eclipse-{version}.dmg"));
+    let used = output("du", &["-sk", text(&staging)?])?;
+    let size =
+        image_size(&used).ok_or_else(|| format!("could not read the size of the image from du: {used}"))?;
     run(
         "hdiutil",
         &[
@@ -403,6 +411,8 @@ fn disk_image(root: &Path, app: &Path, version: &str) -> Result<PathBuf, String>
             "Eclipse",
             "-srcfolder",
             text(&staging)?,
+            "-size",
+            &size,
             "-ov",
             "-format",
             "UDZO",
@@ -512,6 +522,12 @@ mod tests {
             ["Developer ID Application: Patryk Sztuczka (6AH2X3Z6Q4)"]
         );
         assert!(developer_ids("     0 valid identities found").is_empty());
+    }
+
+    #[test]
+    fn a_disk_image_leaves_room_beyond_what_du_counts() {
+        assert_eq!(image_size("10240\t/tmp/dmg\n").as_deref(), Some("35840k"));
+        assert_eq!(image_size("du: /tmp/dmg: No such file"), None);
     }
 
     #[test]
