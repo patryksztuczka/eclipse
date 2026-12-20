@@ -41,14 +41,18 @@ A command moves here from the unchecked table below when the code decodes it and
 
 Offsets in `[n]` count the payload from the command byte, without the report id. The vendor waits 100 ms between a request and its reply.
 
-| Command | Direction | Does | Payload |
-| --- | --- | --- | --- |
-| `0x84` / `0x04` | read / write | macro repeat mode per key | `[1]` layer, 0 base or 1 Fn; `[2]` profile; write: 2 bytes per slot from `[7]` |
-| `0x85` / `0x05` | read / write | macro contents | `[1]` macro id; events from `[7]` (read reply: byte 8 counting the report id), 3 bytes each |
-| `0x89` / `0x09` | read / write | snap tap | `[1]` profile; write: `[2]` enabled, triplets from `[7]`; read: enabled, then triplets |
-| `0x8A` / `0x0A` | read / write | per-key colours | `[1]` profile; `[2]` custom slot 1..5; `[3]` chunk 1..2; 192 data bytes from `[7]` |
-| `0x0B` | write | sleep and debounce | `[1]` sleep, `[2]` debounce; units unconfirmed |
-| `0x8B` | read | timing, battery | reply byte 3 battery level, byte 4 wireless module version, on wireless models |
+The rows marked "unchecked" are `Request` variants, but none is a checked command ([Keyboard ADR 0004](adr/0004-write-only-commands-someone-has-checked.md)). The simulator answers and stores them, and the worker refuses every one of their writes. The only one the app sends is the `0x8A` read, when the Lighting tab shows a Profile whose Effect is Per-key. A reply is accepted only when it echoes the header of its read: the macro id, the layer and profile, or the profile, colour slot and chunk. A snap tap reply is checked by its command byte alone. No keyboard has confirmed these echoes, so a keyboard that does not send them back fails the read instead of showing the wrong record.
+
+| Command | Direction | Does | Payload | In the code |
+| --- | --- | --- | --- | --- |
+| `0x84` / `0x04` | read / write | macro repeat mode per key | `[1]` layer, 0 base or 1 Fn; `[2]` profile; write: 2 bytes per slot from `[7]` | unchecked |
+| `0x85` / `0x05` | read / write | macro contents | `[1]` macro id; events from `[7]` (read reply: byte 8 counting the report id), 3 bytes each | unchecked |
+| `0x89` / `0x09` | read / write | snap tap | `[1]` profile; write: `[2]` enabled, triplets from `[7]`; read: enabled, then triplets | unchecked |
+| `0x8A` / `0x0A` | read / write | per-key colours | `[1]` profile; `[2]` custom slot 1..5; `[3]` chunk 1..2; 192 data bytes from `[7]` | unchecked |
+| `0x0B` | write | sleep and debounce | `[1]` sleep, `[2]` debounce; units unconfirmed | unchecked |
+| `0x8B` | read | timing, battery | reply byte 3 battery level, byte 4 wireless module version, on wireless models | not decoded |
+
+A recording names these reads as the owner's record script does: `p1c2x1` for profile 1, colour slot 2, chunk 1; `p1r0` and `p1r1` for the repeat modes of the Base and Fn layers; `m3` for macro 3; `p1snap` for snap tap. A backup holds none of them.
 
 ### Macro repeat mode (`0x84` / `0x04`)
 
@@ -73,7 +77,7 @@ Offsets in `[n]` count the payload from the command byte, without the report id.
 
 - The colours form a 512-byte array. For LED index *i*, red is at `[i]`, green at `[96 + i]`, blue at `[192 + i]`. The vendor maps each key to an LED index per model.
 - Chunk 1 carries bytes 0..191, all red and green. Chunk 2 carries bytes 192..383, blue and then zeros.
-- Byte 52 of the profile settings picks the slot: 1..5 when the Effect is Per-key (14), else 0. Each profile can keep five per-key designs.
+- Byte 52 of the profile settings picks the slot: 1..5 when the Effect is Per-key (14), else 0. Each profile can keep five per-key designs. The Lighting tab reads this byte to choose which design to show.
 
 ### Profile settings bytes the app does not read yet
 

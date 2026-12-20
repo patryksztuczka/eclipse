@@ -38,6 +38,8 @@ The menu bar icon lists the Profiles and switches between them without opening t
 
 **Lighting** sets the effect, brightness, speed, direction and colour of the Profile you are editing. Each Profile keeps its own lighting. **Rainbow** cycles through all colours; turn it off to pick one.
 
+When a Profile uses the **Per key** effect, the Lighting tab reads its key colours from the keyboard and tints each key on the picture in its colour. A key with no colour stays grey. Eclipse cannot change these colours yet, so set them in the vendor's panel. If the keyboard does not answer, the picture stays grey and a line above it says so.
+
 ## Live test
 
 The **Live test** box on the Keys tab lists each key you press while the window is in front: the character this computer typed, the key's name and the modifiers held. The key lights up on the picture while you hold it. Use it to check a remap or a Polish letter without opening another program.
