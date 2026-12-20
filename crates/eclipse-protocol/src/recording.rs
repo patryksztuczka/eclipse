@@ -1,6 +1,7 @@
 use std::fmt;
 
 use crate::REPORT_ID;
+use crate::per_key::PerKeyChunk;
 use crate::reply::{Reply, ReplyError};
 use crate::request::{Layer, Profile, Request};
 
@@ -31,17 +32,19 @@ pub struct Recording {
 impl Recording {
     pub fn reads() -> Vec<(String, Request)> {
         let mut reads = vec![
-            ("ver".to_owned(), Request::ReadVersion),
-            ("time".to_owned(), Request::ReadTiming),
-            ("cur".to_owned(), Request::ReadActiveProfile),
+            Request::ReadVersion,
+            Request::ReadTiming,
+            Request::ReadActiveProfile,
         ];
         for profile in Profile::ALL {
-            let n = profile.number();
-            reads.push((format!("p{n}"), Request::ReadSettings(profile)));
-            reads.push((format!("p{n}k1"), Request::ReadKeymap(profile, Layer::Base)));
-            reads.push((format!("p{n}k2"), Request::ReadKeymap(profile, Layer::Fn)));
+            reads.push(Request::ReadSettings(profile));
+            reads.push(Request::ReadKeymap(profile, Layer::Base));
+            reads.push(Request::ReadKeymap(profile, Layer::Fn));
         }
         reads
+            .into_iter()
+            .filter_map(|request| Some((name(&request)?, request)))
+            .collect()
     }
 
     pub fn parse(text: &str) -> Result<Recording, RecordingError> {
@@ -64,8 +67,7 @@ impl Recording {
     }
 
     pub fn reply(&self, request: &Request) -> Option<Reply> {
-        let (name, _) = Self::reads().into_iter().find(|(_, read)| read == request)?;
-        self.get(&name)?.clone().answering(request).ok()
+        self.get(&name(request)?)?.clone().answering(request).ok()
     }
 
     pub fn push(&mut self, name: impl Into<String>, reply: Reply) {
@@ -83,6 +85,47 @@ impl Recording {
         }
         text
     }
+}
+
+fn name(read: &Request) -> Option<String> {
+    let name = match read {
+        Request::ReadVersion => "ver".to_owned(),
+        Request::ReadTiming => "time".to_owned(),
+        Request::ReadActiveProfile => "cur".to_owned(),
+        Request::ReadSettings(profile) => format!("p{}", profile.number()),
+        Request::ReadKeymap(profile, layer) => {
+            let layer = match layer {
+                Layer::Base => 1,
+                Layer::Fn => 2,
+            };
+            format!("p{}k{layer}", profile.number())
+        }
+        Request::ReadPerKeyColours(profile, slot, chunk) => {
+            let chunk = match chunk {
+                PerKeyChunk::First => 1,
+                PerKeyChunk::Second => 2,
+            };
+            format!("p{}c{}x{chunk}", profile.number(), slot.number())
+        }
+        Request::ReadRepeatModes(profile, layer) => {
+            let layer = match layer {
+                Layer::Base => 0,
+                Layer::Fn => 1,
+            };
+            format!("p{}r{layer}", profile.number())
+        }
+        Request::ReadMacro(id) => format!("m{}", id.number()),
+        Request::ReadSnapTap(profile) => format!("p{}snap", profile.number()),
+        Request::SelectProfile(_)
+        | Request::WriteSettings(_)
+        | Request::WriteKeymap(..)
+        | Request::WritePerKeyColours(..)
+        | Request::WriteMacro(..)
+        | Request::WriteRepeatModes(..)
+        | Request::WriteSnapTap(..)
+        | Request::WriteTiming(_) => return None,
+    };
+    Some(name)
 }
 
 fn decode_hex(hex: &str) -> Option<Vec<u8>> {

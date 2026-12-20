@@ -263,6 +263,12 @@ impl RepeatModes {
     }
 }
 
+impl Default for RepeatModes {
+    fn default() -> Self {
+        Self::new([RepeatMode::Once; SLOTS])
+    }
+}
+
 fn repeat_header(command: u8, profile: Profile, layer: Layer) -> [u8; PAYLOAD_LEN] {
     let mut payload = [0u8; PAYLOAD_LEN];
     payload[0] = command;

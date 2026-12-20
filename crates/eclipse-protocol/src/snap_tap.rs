@@ -83,6 +83,17 @@ impl SnapTap {
         payload
     }
 
+    pub(crate) fn reply_payload(&self) -> [u8; PAYLOAD_LEN] {
+        let mut payload = [0u8; PAYLOAD_LEN];
+        payload[0] = READ;
+        payload[REPLY_ENABLED] = u8::from(self.enabled);
+        let (slots, _) = payload[REPLY_PAIRS..].as_chunks_mut::<PAIR_BYTES>();
+        for (pair, bytes) in self.pairs.iter().zip(slots) {
+            *bytes = [pair.kind, pair.first.code, pair.second.code];
+        }
+        payload
+    }
+
     pub fn from_reply(bytes: &[u8; PAYLOAD_LEN]) -> Result<SnapTap, SnapTapError> {
         let mut pairs = Vec::new();
         let (slots, _) = bytes[REPLY_PAIRS..].as_chunks::<PAIR_BYTES>();

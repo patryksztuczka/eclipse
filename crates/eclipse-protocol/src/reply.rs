@@ -121,6 +121,13 @@ impl Reply {
         Reply { bytes }
     }
 
+    pub(crate) fn with_timing(&self, timing: Timing) -> Reply {
+        let mut bytes = self.bytes;
+        bytes[1] = timing.sleep_minutes;
+        bytes[2] = timing.debounce_ms;
+        Reply { bytes }
+    }
+
     pub fn profile_settings(&self) -> ProfileSettings {
         ProfileSettings::from_reply(self.bytes)
     }

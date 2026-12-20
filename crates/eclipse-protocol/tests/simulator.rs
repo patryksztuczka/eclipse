@@ -1,5 +1,7 @@
 use eclipse_protocol::{
-    Action, Effect, Layer, Lighting, Profile, Recording, Request, Rgb, Simulator, key_by_id,
+    Action, ColourSlot, Effect, Layer, Lighting, Macro, MacroEvent, MacroId, MacroKey, PerKeyChunk,
+    PerKeyColours, Profile, Recording, RepeatCount, RepeatMode, RepeatModes, Reply, Request, Rgb, SLOTS,
+    Simulator, SnapTap, SnapTapPair, Timing, key_by_id, usage_by_id,
 };
 
 const FIXTURE: &str = include_str!("fixtures/onionite-87-ansi-bl.replies");
@@ -101,4 +103,183 @@ fn written_lighting_is_read_back_as_the_payload_behind_the_echo() {
     expected[0] = 0x82;
     assert_eq!(stored.as_bytes(), &expected);
     assert_eq!(stored.profile_settings().lighting(), solid);
+}
+
+fn colour_slot(n: u8) -> ColourSlot {
+    ColourSlot::new(n).unwrap_or_else(|| panic!("colour slot {n}"))
+}
+
+fn macro_id(n: u8) -> MacroId {
+    MacroId::new(n).unwrap_or_else(|| panic!("macro {n}"))
+}
+
+fn usage(id: &str) -> eclipse_protocol::Usage {
+    *usage_by_id(id).unwrap_or_else(|| panic!("usage {id}"))
+}
+
+fn read_colours(simulator: &mut Simulator, n: u8, colour: u8) -> PerKeyColours {
+    let [first, second] = PerKeyChunk::ALL.map(|chunk| {
+        ask(
+            simulator,
+            &Request::ReadPerKeyColours(profile(n), colour_slot(colour), chunk),
+        )
+    });
+    Reply::per_key_colours(&first, &second)
+}
+
+fn read_macro(simulator: &mut Simulator, n: u8) -> Macro {
+    ask(simulator, &Request::ReadMacro(macro_id(n)))
+        .macro_contents()
+        .unwrap_or_else(|e| panic!("macro {n}: {e}"))
+}
+
+fn read_repeat_modes(simulator: &mut Simulator, n: u8, layer: Layer) -> RepeatModes {
+    ask(simulator, &Request::ReadRepeatModes(profile(n), layer))
+        .repeat_modes()
+        .unwrap_or_else(|e| panic!("repeat modes: {e}"))
+}
+
+fn read_snap_tap(simulator: &mut Simulator, n: u8) -> SnapTap {
+    ask(simulator, &Request::ReadSnapTap(profile(n)))
+        .snap_tap()
+        .unwrap_or_else(|e| panic!("snap tap: {e}"))
+}
+
+fn space_in(colour: Rgb) -> PerKeyColours {
+    let mut colours = PerKeyColours::default();
+    assert!(colours.set(slot("Space"), colour));
+    colours
+}
+
+fn write_colours(simulator: &mut Simulator, n: u8, colour: u8, colours: &PerKeyColours) {
+    for chunk in PerKeyChunk::ALL {
+        ask(
+            simulator,
+            &Request::WritePerKeyColours(profile(n), colour_slot(colour), chunk, Box::new(colours.clone())),
+        );
+    }
+}
+
+#[test]
+fn a_keyboard_without_recorded_extras_answers_with_their_empty_state() {
+    let mut simulator = simulator();
+    assert_eq!(read_colours(&mut simulator, 1, 1), PerKeyColours::default());
+    assert_eq!(read_macro(&mut simulator, 1).events(), &[]);
+    assert_eq!(
+        read_repeat_modes(&mut simulator, 2, Layer::Fn),
+        RepeatModes::new([RepeatMode::Once; SLOTS])
+    );
+    let snap_tap = read_snap_tap(&mut simulator, 3);
+    assert!(!snap_tap.enabled());
+    assert_eq!(snap_tap.pairs(), &[]);
+}
+
+#[test]
+fn written_per_key_colours_are_read_back_for_their_profile_and_colour_slot_only() {
+    let mut simulator = simulator();
+    let colours = space_in(Rgb::new(0xff, 0x80, 0x01));
+    write_colours(&mut simulator, 2, 3, &colours);
+
+    assert_eq!(read_colours(&mut simulator, 2, 3), colours);
+    assert_eq!(read_colours(&mut simulator, 2, 4), PerKeyColours::default());
+    assert_eq!(read_colours(&mut simulator, 1, 3), PerKeyColours::default());
+}
+
+#[test]
+fn each_per_key_chunk_is_stored_on_its_own() {
+    let mut simulator = simulator();
+    ask(
+        &mut simulator,
+        &Request::WritePerKeyColours(
+            profile(1),
+            colour_slot(1),
+            PerKeyChunk::First,
+            Box::new(space_in(Rgb::new(10, 20, 30))),
+        ),
+    );
+    assert_eq!(read_colours(&mut simulator, 1, 1), space_in(Rgb::new(10, 20, 0)));
+}
+
+#[test]
+fn a_written_macro_is_read_back() {
+    let mut simulator = simulator();
+    let press = |key: &str, pressed: bool, delay_ms: u16| MacroEvent {
+        key: MacroKey::Key(usage(key)),
+        pressed,
+        delay_ms,
+    };
+    let written =
+        Macro::new(vec![press("KeyA", true, 0), press("KeyA", false, 40)]).unwrap_or_else(|e| panic!("{e}"));
+    ask(&mut simulator, &Request::WriteMacro(macro_id(6), written.clone()));
+
+    assert_eq!(read_macro(&mut simulator, 6), written);
+    assert_eq!(read_macro(&mut simulator, 5).events(), &[]);
+}
+
+#[test]
+fn written_repeat_modes_are_read_back_for_their_layer_only() {
+    let mut simulator = simulator();
+    let mut modes = RepeatModes::new([RepeatMode::Once; SLOTS]);
+    let twice = RepeatCount::new(2).unwrap_or_else(|| panic!("repeat 2"));
+    assert!(modes.set(slot("KeyQ"), RepeatMode::Times(twice)));
+    assert!(modes.set(slot("KeyE"), RepeatMode::WhileHeld));
+    ask(
+        &mut simulator,
+        &Request::WriteRepeatModes(profile(1), Layer::Fn, Box::new(modes.clone())),
+    );
+
+    assert_eq!(read_repeat_modes(&mut simulator, 1, Layer::Fn), modes);
+    assert_eq!(
+        read_repeat_modes(&mut simulator, 1, Layer::Base),
+        RepeatModes::new([RepeatMode::Once; SLOTS])
+    );
+}
+
+#[test]
+fn written_snap_tap_is_read_back() {
+    let mut simulator = simulator();
+    let pair = SnapTapPair {
+        kind: 1,
+        first: usage("KeyA"),
+        second: usage("KeyD"),
+    };
+    let written = SnapTap::new(true, vec![pair]).unwrap_or_else(|e| panic!("{e}"));
+    ask(
+        &mut simulator,
+        &Request::WriteSnapTap(profile(2), written.clone()),
+    );
+
+    assert_eq!(read_snap_tap(&mut simulator, 2), written);
+    assert!(!read_snap_tap(&mut simulator, 1).enabled());
+}
+
+#[test]
+fn written_timing_is_read_back() {
+    let mut simulator = simulator();
+    let timing = Timing {
+        sleep_minutes: 10,
+        debounce_ms: 8,
+    };
+    ask(&mut simulator, &Request::WriteTiming(timing));
+    assert_eq!(ask(&mut simulator, &Request::ReadTiming).timing(), timing);
+}
+
+#[test]
+fn recorded_extras_are_answered_with_the_recorded_bytes() {
+    let mut recording = fixture();
+    let read = Request::ReadPerKeyColours(profile(1), colour_slot(2), PerKeyChunk::Second);
+    let mut report = vec![eclipse_protocol::REPORT_ID];
+    report.extend_from_slice(&read.encode());
+    report[1 + 7 + slot("Space")] = 0xee;
+    report[1 + 200] = 0x42;
+    let recorded = Reply::from_report(&report).unwrap_or_else(|e| panic!("{e}"));
+    recording.push("p1c2x2", recorded.clone());
+    let mut simulator =
+        Simulator::from_recording(&recording).unwrap_or_else(|| panic!("the recording holds every read"));
+
+    assert_eq!(simulator.answer(&read), recorded);
+    assert_eq!(
+        read_colours(&mut simulator, 1, 2).colour(slot("Space")),
+        Some(Rgb::new(0, 0, 0xee))
+    );
 }

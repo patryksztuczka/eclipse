@@ -1,8 +1,9 @@
 use crate::keymap::Keymap;
+use crate::macros::RepeatModes;
 use crate::profile_settings::ProfileSettings;
 use crate::recording::Recording;
 use crate::reply::Reply;
-use crate::request::{Layer, Profile, Request};
+use crate::request::{Layer, PAYLOAD_LEN, Profile, Request};
 
 #[derive(Debug, Clone)]
 pub struct Simulator {
@@ -10,6 +11,7 @@ pub struct Simulator {
     active: Profile,
     settings: [ProfileSettings; 3],
     keymaps: [[Keymap; 2]; 3],
+    written: Vec<(Request, Reply)>,
 }
 
 impl Simulator {
@@ -32,24 +34,26 @@ impl Simulator {
             active,
             settings: [s1, s2, s3],
             keymaps: [[b1, f1], [b2, f2], [b3, f3]],
+            written: Vec::new(),
         })
     }
 
     pub fn answer(&mut self, request: &Request) -> Reply {
-        let recorded = || {
-            self.recorded
-                .reply(request)
-                .unwrap_or_else(|| Reply::echo(request, request.encode()))
-        };
+        let recorded = |read: &Request| self.recorded.reply(read).unwrap_or_else(|| blank(read));
         match request {
-            Request::ReadVersion | Request::ReadTiming => recorded(),
-            Request::ReadActiveProfile => recorded().with_active_profile(self.active),
+            Request::ReadVersion => recorded(request),
+            Request::ReadActiveProfile => recorded(request).with_active_profile(self.active),
             Request::ReadSettings(profile) => {
                 Reply::echo(request, self.settings[profile.index()].write_payload())
             }
             Request::ReadKeymap(profile, layer) => {
-                recorded().with_keymap(&self.keymaps[profile.index()][side(*layer)])
+                recorded(request).with_keymap(&self.keymaps[profile.index()][side(*layer)])
             }
+            Request::ReadTiming
+            | Request::ReadPerKeyColours(..)
+            | Request::ReadMacro(_)
+            | Request::ReadRepeatModes(..)
+            | Request::ReadSnapTap(_) => self.written(request).unwrap_or_else(|| recorded(request)),
             Request::SelectProfile(profile) => {
                 self.active = *profile;
                 Reply::echo(request, request.encode())
@@ -64,16 +68,48 @@ impl Simulator {
                 self.keymaps[profile.index()][side(*layer)] = (**keymap).clone();
                 Reply::echo(request, request.encode())
             }
-            Request::ReadPerKeyColours(..)
-            | Request::ReadMacro(_)
-            | Request::ReadRepeatModes(..)
-            | Request::ReadSnapTap(_)
-            | Request::WritePerKeyColours(..)
-            | Request::WriteMacro(..)
-            | Request::WriteRepeatModes(..)
-            | Request::WriteSnapTap(..)
-            | Request::WriteTiming(_) => Reply::echo(request, request.encode()),
+            Request::WritePerKeyColours(profile, slot, chunk, _) => self.keep(
+                Request::ReadPerKeyColours(*profile, *slot, *chunk),
+                request,
+                request.encode(),
+            ),
+            Request::WriteMacro(id, _) => self.keep(Request::ReadMacro(*id), request, request.encode()),
+            Request::WriteRepeatModes(profile, layer, _) => self.keep(
+                Request::ReadRepeatModes(*profile, *layer),
+                request,
+                request.encode(),
+            ),
+            Request::WriteSnapTap(profile, snap_tap) => {
+                self.keep(Request::ReadSnapTap(*profile), request, snap_tap.reply_payload())
+            }
+            Request::WriteTiming(timing) => {
+                let stored = self.answer(&Request::ReadTiming).with_timing(*timing);
+                self.keep(Request::ReadTiming, request, *stored.as_bytes())
+            }
         }
+    }
+
+    fn written(&self, read: &Request) -> Option<Reply> {
+        self.written
+            .iter()
+            .find(|(written, _)| written == read)
+            .map(|(_, reply)| reply.clone())
+    }
+
+    fn keep(&mut self, read: Request, write: &Request, stored: [u8; PAYLOAD_LEN]) -> Reply {
+        let reply = Reply::echo(&read, stored);
+        self.written.retain(|(written, _)| *written != read);
+        self.written.push((read, reply));
+        Reply::echo(write, write.encode())
+    }
+}
+
+fn blank(read: &Request) -> Reply {
+    match read {
+        Request::ReadRepeatModes(profile, layer) => {
+            Reply::echo(read, RepeatModes::default().write_payload(*profile, *layer))
+        }
+        _ => Reply::echo(read, read.encode()),
     }
 }
 
