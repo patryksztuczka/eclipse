@@ -43,6 +43,10 @@ impl PerKeyChunk {
             PerKeyChunk::Second => 2,
         }
     }
+
+    pub(crate) fn index(self) -> usize {
+        usize::from(self.wire() - 1)
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

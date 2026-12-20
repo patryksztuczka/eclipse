@@ -2,8 +2,11 @@ use std::fmt;
 
 use crate::REPORT_ID;
 use crate::keymap::{KEYMAP_BYTES, Keymap};
+use crate::macros::{Macro, MacroError, RepeatModes};
+use crate::per_key::PerKeyColours;
 use crate::profile_settings::ProfileSettings;
 use crate::request::{PAYLOAD_LEN, Profile, Request};
+use crate::snap_tap::{SnapTap, SnapTapError};
 
 pub(crate) const KEYMAP_START: usize = 7;
 
@@ -12,7 +15,7 @@ pub enum ReplyError {
     TooShort(usize),
     WrongReportId(u8),
     WrongEcho { expected: u8, got: u8 },
-    WrongTarget { expected: [u8; 2], got: [u8; 2] },
+    WrongTarget { expected: Vec<u8>, got: Vec<u8> },
 }
 
 impl fmt::Display for ReplyError {
@@ -81,17 +84,13 @@ impl Reply {
                 got: self.bytes[0],
             });
         }
+        let target = 1..=echoed_target(request);
         let sent = request.encode();
-        let target = match request {
-            Request::ReadKeymap(..) | Request::WriteKeymap(..) => Some([sent[1], sent[2]]),
-            Request::ReadSettings(_) => Some([sent[1], 0]),
-            _ => None,
-        };
-        if let Some(expected) = target {
-            let got = [self.bytes[1], if expected[1] == 0 { 0 } else { self.bytes[2] }];
-            if got != expected {
-                return Err(ReplyError::WrongTarget { expected, got });
-            }
+        if self.bytes[target.clone()] != sent[target.clone()] {
+            return Err(ReplyError::WrongTarget {
+                expected: sent[target.clone()].to_vec(),
+                got: self.bytes[target].to_vec(),
+            });
         }
         Ok(self)
     }
@@ -140,5 +139,40 @@ impl Reply {
             sleep_minutes: self.bytes[1],
             debounce_ms: self.bytes[2],
         }
+    }
+
+    pub fn per_key_colours(first: &Reply, second: &Reply) -> PerKeyColours {
+        PerKeyColours::from_replies(&first.bytes, &second.bytes)
+    }
+
+    pub fn macro_contents(&self) -> Result<Macro, MacroError> {
+        Macro::from_reply(&self.bytes)
+    }
+
+    pub fn repeat_modes(&self) -> Result<RepeatModes, MacroError> {
+        RepeatModes::from_reply(&self.bytes)
+    }
+
+    pub fn snap_tap(&self) -> Result<SnapTap, SnapTapError> {
+        SnapTap::from_reply(&self.bytes)
+    }
+}
+
+fn echoed_target(request: &Request) -> usize {
+    match request {
+        Request::ReadPerKeyColours(..) => 3,
+        Request::ReadKeymap(..) | Request::WriteKeymap(..) | Request::ReadRepeatModes(..) => 2,
+        Request::ReadSettings(_) | Request::ReadMacro(_) => 1,
+        Request::ReadActiveProfile
+        | Request::ReadVersion
+        | Request::ReadTiming
+        | Request::ReadSnapTap(_)
+        | Request::SelectProfile(_)
+        | Request::WriteSettings(_)
+        | Request::WritePerKeyColours(..)
+        | Request::WriteMacro(..)
+        | Request::WriteRepeatModes(..)
+        | Request::WriteSnapTap(..)
+        | Request::WriteTiming(_) => 0,
     }
 }

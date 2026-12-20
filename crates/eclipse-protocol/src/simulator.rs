@@ -64,6 +64,15 @@ impl Simulator {
                 self.keymaps[profile.index()][side(*layer)] = (**keymap).clone();
                 Reply::echo(request, request.encode())
             }
+            Request::ReadPerKeyColours(..)
+            | Request::ReadMacro(_)
+            | Request::ReadRepeatModes(..)
+            | Request::ReadSnapTap(_)
+            | Request::WritePerKeyColours(..)
+            | Request::WriteMacro(..)
+            | Request::WriteRepeatModes(..)
+            | Request::WriteSnapTap(..)
+            | Request::WriteTiming(_) => Reply::echo(request, request.encode()),
         }
     }
 }
