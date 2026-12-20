@@ -1,11 +1,12 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const SCENES: [&str; 6] = [
+const SCENES: [&str; 7] = [
     "keys",
     "fn-layer",
     "lighting",
     "profiles",
+    "unchecked",
     "searching",
     "unavailable",
 ];

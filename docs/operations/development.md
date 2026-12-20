@@ -26,4 +26,4 @@ Errors go to `eclipse.log` in the same folder, one line each with a UTC timestam
 
 ## The keyboard is not found
 
-The header says "Looking for the keyboard…" until a device with vendor `0x342d` and product `0xe40f` shows its `0xFF01` collection. Only the USB cable connection has been tried. If the vendor's web panel is open in a browser, close it, since it holds the same interface.
+The header says "Looking for the keyboard…" until a device with vendor `0x342d` and product `0xe40f` or `0xe410` shows its `0xFF01` collection. Only the USB cable connection has been tried. If the vendor's web panel is open in a browser, close it, since it holds the same interface.

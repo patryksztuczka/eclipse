@@ -16,6 +16,13 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    println!(
+        "{}: {}",
+        keyboard.product_string(),
+        keyboard
+            .model()
+            .map_or("not a known model", |model| model.display_name)
+    );
     let started = std::time::Instant::now();
     let read = || -> Result<(), eclipse_hid::Error> {
         let version = keyboard.send(&Request::ReadVersion)?.version();

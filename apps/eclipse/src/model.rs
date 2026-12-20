@@ -1,7 +1,8 @@
 use std::sync::{Arc, Mutex};
 
 use eclipse_protocol::{
-    Action, Keymap, Layer, Profile, ProfileSettings, Recording, Request, Timing, factory_keymap,
+    Action, Keymap, Layer, Layout, Model, Profile, ProfileSettings, Recording, Request, Timing,
+    factory_keymap,
 };
 use rune::{AppHandle, Tray};
 
@@ -14,6 +15,43 @@ pub enum Link {
     Searching,
     Connected,
     Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Identity {
+    Known(&'static Model),
+    Unknown(String),
+}
+
+impl Identity {
+    pub fn of(model: Option<&'static Model>, product_string: &str) -> Identity {
+        model.map_or_else(|| Identity::Unknown(product_string.to_owned()), Identity::Known)
+    }
+
+    pub fn name(&self) -> &str {
+        match self {
+            Identity::Known(model) => model.display_name,
+            Identity::Unknown(product_string) => product_string,
+        }
+    }
+
+    pub fn writable(&self) -> bool {
+        matches!(self, Identity::Known(model) if model.checked)
+    }
+
+    pub fn layout(&self) -> Option<Layout> {
+        match self {
+            Identity::Known(model) => Some(model.layout),
+            Identity::Unknown(_) => None,
+        }
+    }
+
+    pub fn read_only_notice(&self) -> String {
+        format!(
+            "Eclipse has not been tested with {} yet, so it only reads it.",
+            self.name()
+        )
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -41,6 +79,7 @@ impl ProfileState {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
+    pub identity: Identity,
     pub firmware: u16,
     pub timing: Timing,
     pub active: Option<Profile>,
@@ -48,7 +87,7 @@ pub struct Snapshot {
 }
 
 impl Snapshot {
-    pub fn from_recording(recording: &Recording) -> Option<Snapshot> {
+    pub fn from_recording(identity: Identity, recording: &Recording) -> Option<Snapshot> {
         let read = |request: Request| recording.reply(&request);
         let profiles = Profile::ALL.map(|profile| {
             Some(ProfileState {
@@ -61,6 +100,7 @@ impl Snapshot {
             return None;
         };
         Some(Snapshot {
+            identity,
             firmware: read(Request::ReadVersion)?.version().firmware,
             timing: read(Request::ReadTiming)?.timing(),
             active: read(Request::ReadActiveProfile)?.active_profile(),
@@ -197,7 +237,14 @@ impl State {
         self.action(slot) != self.factory_action(slot)
     }
 
+    pub fn writable(&self) -> bool {
+        self.snapshot.as_ref().is_some_and(|s| s.identity.writable())
+    }
+
     pub fn assign(&mut self, slot: usize, action: Action) {
+        if !self.writable() {
+            return;
+        }
         let (editing, layer) = (self.editing, self.layer);
         let Some(snapshot) = self.snapshot.as_mut() else {
             return;
@@ -211,6 +258,9 @@ impl State {
     }
 
     pub fn replace_keymap(&mut self, profile: Profile, layer: Layer, keymap: Keymap) {
+        if !self.writable() {
+            return;
+        }
         let Some(snapshot) = self.snapshot.as_mut() else {
             return;
         };
@@ -226,6 +276,9 @@ impl State {
     }
 
     pub fn write_settings(&mut self, profile: Profile, settings: ProfileSettings) {
+        if !self.writable() {
+            return;
+        }
         let Some(snapshot) = self.snapshot.as_mut() else {
             return;
         };
@@ -237,6 +290,9 @@ impl State {
     }
 
     pub fn select_profile(&mut self, profile: Profile) {
+        if !self.writable() {
+            return;
+        }
         if let Some(worker) = &self.worker {
             worker.select(profile);
         }
@@ -256,6 +312,7 @@ impl State {
                 self.notice = None;
             }
             Event::Unreadable(_) | Event::Lost(_) | Event::BackupFailed(_) => self.notice = problem,
+            Event::WriteRefused(_) => self.saving = problem.map_or(Saving::Idle, Saving::Failed),
             Event::ActiveProfile(active) => {
                 if let Some(snapshot) = self.snapshot.as_mut() {
                     snapshot.active = active;
@@ -290,7 +347,7 @@ impl State {
 
 #[cfg(test)]
 mod tests {
-    use eclipse_protocol::Recording;
+    use eclipse_protocol::Action;
 
     use super::*;
 
@@ -299,8 +356,7 @@ mod tests {
     }
 
     fn fixture_snapshot() -> Box<Snapshot> {
-        let recording = Recording::parse(crate::FIXTURE).unwrap_or_else(|e| panic!("fixture: {e}"));
-        Box::new(Snapshot::from_recording(&recording).unwrap_or_else(|| panic!("fixture snapshot")))
+        Box::new(crate::fixture_snapshot(crate::FIXTURE_MODEL).unwrap_or_else(|| panic!("fixture snapshot")))
     }
 
     #[test]
@@ -336,5 +392,26 @@ mod tests {
             verified: false,
         });
         assert!(matches!(s.saving, Saving::Failed(_)));
+    }
+
+    #[test]
+    fn a_click_on_an_unchecked_model_changes_nothing() {
+        let mut s = state();
+        let unchecked = crate::fixture_snapshot("ALU87A Onionite V2 Stealth")
+            .unwrap_or_else(|| panic!("fixture snapshot"));
+        s.apply(Event::Connected(Box::new(unchecked.clone())));
+        assert!(!s.writable());
+        s.assign(0, Action::Key(0x04));
+        s.select_profile(FIRST_PROFILE);
+        assert_eq!(s.snapshot.as_ref(), Some(&unchecked));
+        assert_eq!(s.saving, Saving::Idle);
+    }
+
+    #[test]
+    fn an_unknown_keyboard_is_named_by_its_product_string_and_has_no_layout() {
+        let identity = Identity::of(None, "DPKB_SOMETHING_NEW");
+        assert_eq!(identity.name(), "DPKB_SOMETHING_NEW");
+        assert_eq!(identity.layout(), None);
+        assert!(!identity.writable());
     }
 }

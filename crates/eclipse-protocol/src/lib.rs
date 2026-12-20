@@ -25,7 +25,6 @@ pub use simulator::Simulator;
 pub use usage::{USAGES, Usage, usage_by_code, usage_by_id};
 
 pub const VENDOR_ID: u16 = 0x342d;
-pub const PRODUCT_ID: u16 = 0xe40f;
 pub const CONFIG_USAGE_PAGE: u16 = 0xff01;
 pub const EVENT_USAGE_PAGE: u16 = 0xff00;
 pub const REPORT_ID: u8 = 0x07;

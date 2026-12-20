@@ -1,4 +1,4 @@
-use eclipse_protocol::{Action, Layer, key_in_slot};
+use eclipse_protocol::{Action, Layer, Layout, key_in_slot};
 use rune::{El, col, el, row, text};
 
 use crate::labels;
@@ -24,7 +24,7 @@ pub fn view(s: &State, p: Palette) -> El {
                 .key("board-row")
                 .w_full()
                 .justify_center()
-                .child(keyboard::view(s, p)),
+                .child(board(s, p)),
         )
         .child(
             row()
@@ -35,6 +35,19 @@ pub fn view(s: &State, p: Palette) -> El {
                 .child(inspector(s, p).grow(1.0))
                 .child(tester(s, p).w(360.0)),
         )
+}
+
+fn board(s: &State, p: Palette) -> El {
+    match s.snapshot.as_ref().and_then(|snap| snap.identity.layout()) {
+        Some(Layout::Ansi87) => keyboard::view(s, p),
+        Some(Layout::Iso87) | None => widgets::card("no-board", p).w_full().child(
+            text("Eclipse cannot draw this keyboard's layout yet, so it shows no keys here.")
+                .key("text")
+                .font(BODY)
+                .color(p.muted)
+                .wrap(),
+        ),
+    }
 }
 
 fn toolbar(s: &State, p: Palette) -> El {
@@ -66,6 +79,11 @@ fn toolbar(s: &State, p: Palette) -> El {
                 .key("fn-hint")
                 .font(SMALL)
                 .color(p.muted)
+        } else if !s.writable() {
+            text("Click a key to see what it sends.")
+                .key("fn-hint")
+                .font(SMALL)
+                .color(p.muted)
         } else {
             text("Click a key to change what it sends. Changes are saved on the keyboard at once.")
                 .key("fn-hint")
@@ -77,13 +95,14 @@ fn toolbar(s: &State, p: Palette) -> El {
 fn inspector(s: &State, p: Palette) -> El {
     let card = widgets::card("inspector", p).min_w(0.0);
     let Some(slot) = s.selected else {
-        return card.child(widgets::overline("Key", p)).child(
-            text("Pick a key on the keyboard above to remap it. Keys with a purple dot differ from the factory layout.")
-                .key("empty")
-                .font(BODY)
-                .color(p.muted)
-                .wrap(),
-        );
+        let hint = if s.writable() {
+            "Pick a key on the keyboard above to remap it. Keys with a purple dot differ from the factory layout."
+        } else {
+            "Pick a key on the keyboard above to see what it sends. Keys with a purple dot differ from the factory layout."
+        };
+        return card
+            .child(widgets::overline("Key", p))
+            .child(text(hint).key("empty").font(BODY).color(p.muted).wrap());
     };
     let id = key_in_slot(slot).map_or("?", |k| k.id);
     let current = s.action(slot);

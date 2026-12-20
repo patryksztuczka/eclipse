@@ -7,7 +7,7 @@ use eclipse_hid::{Bus, Error, Port, Transport};
 use eclipse_protocol::{Keymap, Layer, Profile, ProfileSettings, Recording, Request};
 use rune::AppHandle;
 
-use crate::model::{Snapshot, State};
+use crate::model::{Identity, Snapshot, State};
 use crate::settings::AutoTarget;
 
 const TICK: Duration = Duration::from_millis(700);
@@ -28,6 +28,7 @@ pub enum Event {
     Lost(String),
     BackupFailed(String),
     ActiveProfile(Option<Profile>),
+    WriteRefused(Identity),
     KeymapStored {
         profile: Profile,
         layer: Layer,
@@ -48,6 +49,7 @@ impl Event {
             Event::Unreadable(reason) => Some(format!("Could not read the keyboard: {reason}")),
             Event::Lost(reason) => Some(format!("Lost the keyboard: {reason}")),
             Event::BackupFailed(reason) => Some(format!("Could not write a backup: {reason}")),
+            Event::WriteRefused(identity) => Some(identity.read_only_notice()),
             Event::KeymapStored {
                 profile,
                 layer,
@@ -152,6 +154,7 @@ enum Absence {
 
 struct Connection<T> {
     keyboard: T,
+    identity: Identity,
     active: Option<Profile>,
 }
 
@@ -190,7 +193,13 @@ impl<P: Port> Session<P> {
             let absence = match self.port.open() {
                 Ok(Some(keyboard)) => {
                     match self.connect(&keyboard, report) {
-                        Ok(active) => connection = Some(Connection { keyboard, active }),
+                        Ok((identity, active)) => {
+                            connection = Some(Connection {
+                                keyboard,
+                                identity,
+                                active,
+                            })
+                        }
                         Err(e) => report(Event::Unreadable(e.to_string())),
                     }
                     continue;
@@ -212,7 +221,7 @@ impl<P: Port> Session<P> {
         &mut self,
         keyboard: &P::Transport,
         report: &mut impl FnMut(Event),
-    ) -> Result<Option<Profile>, Error> {
+    ) -> Result<(Identity, Option<Profile>), Error> {
         let (mut snapshot, recording) = read_all(keyboard)?;
         let backup = match &self.backups {
             Some(dir) if !self.backed_up => write_backup(dir, &recording),
@@ -220,17 +229,19 @@ impl<P: Port> Session<P> {
         };
         self.backed_up = true;
         if let Some(target) = self.target.get()
+            && snapshot.identity.writable()
             && snapshot.active != Some(target)
         {
             keyboard.send(&Request::SelectProfile(target))?;
             snapshot.active = keyboard.send(&Request::ReadActiveProfile)?.active_profile();
         }
+        let identity = snapshot.identity.clone();
         let active = snapshot.active;
         report(Event::Connected(Box::new(snapshot)));
         if let Err(e) = backup {
             report(Event::BackupFailed(e.to_string()));
         }
-        Ok(active)
+        Ok((identity, active))
     }
 }
 
@@ -254,6 +265,10 @@ fn handle<T: Transport>(
     command: Command,
     report: &mut impl FnMut(Event),
 ) -> Result<(), Error> {
+    if !connection.identity.writable() {
+        report(Event::WriteRefused(connection.identity.clone()));
+        return Ok(());
+    }
     let keyboard = &connection.keyboard;
     match command {
         Command::WriteKeymap(profile, layer, keymap) => {
@@ -315,7 +330,8 @@ fn read_all(keyboard: &impl Transport) -> Result<(Snapshot, Recording), Error> {
     for (name, request) in Recording::reads() {
         recording.push(name, keyboard.send(&request)?);
     }
-    let snapshot = Snapshot::from_recording(&recording).ok_or(Error::NotConnected)?;
+    let identity = Identity::of(keyboard.model(), keyboard.product_string());
+    let snapshot = Snapshot::from_recording(identity, &recording).ok_or(Error::NotConnected)?;
     Ok((snapshot, recording))
 }
 
@@ -332,7 +348,7 @@ mod tests {
     use std::sync::mpsc::Receiver;
 
     use eclipse_hid::sim::SimulatedPort;
-    use eclipse_protocol::{Action, Effect, Lighting, Rgb, Simulator, key_by_id};
+    use eclipse_protocol::{Action, Effect, Lighting, MODELS, Model, Rgb, Simulator, key_by_id};
 
     use super::*;
     use crate::settings::Settings;
@@ -344,7 +360,15 @@ mod tests {
     }
 
     fn fixture_snapshot() -> Snapshot {
-        Snapshot::from_recording(&fixture()).unwrap_or_else(|| panic!("the fixture holds every read"))
+        crate::fixture_snapshot(crate::FIXTURE_MODEL)
+            .unwrap_or_else(|| panic!("the fixture holds every read"))
+    }
+
+    fn model(hardware_name: &str) -> &'static Model {
+        MODELS
+            .iter()
+            .find(|m| m.hardware_name == hardware_name)
+            .unwrap_or_else(|| panic!("{hardware_name} is a known model"))
     }
 
     fn profile(n: u8) -> Profile {
@@ -363,9 +387,13 @@ mod tests {
 
     impl Rig {
         fn start(target: AutoTarget, backups: Option<PathBuf>) -> Rig {
+            Rig::start_as(crate::FIXTURE_MODEL, target, backups)
+        }
+
+        fn start_as(hardware_name: &str, target: AutoTarget, backups: Option<PathBuf>) -> Rig {
             let simulator = Simulator::from_recording(&fixture())
                 .unwrap_or_else(|| panic!("the fixture holds every read"));
-            let port = SimulatedPort::plugged_in(simulator);
+            let port = SimulatedPort::plugged_in(simulator, model(hardware_name));
             let (tx, events) = mpsc::channel();
             let session_port = port.clone();
             let worker = start(
@@ -537,6 +565,55 @@ mod tests {
         let rig = Rig::connected();
         rig.worker.select(profile(1));
         assert!(matches!(rig.next(), Event::ActiveProfile(Some(p)) if p == profile(1)));
+    }
+
+    const UNCHECKED: &str = "ALU87A Onionite V2 Stealth";
+
+    fn stored_keymap(rig: &Rig, n: u8, layer: Layer) -> Keymap {
+        let keyboard = rig
+            .port
+            .clone()
+            .open()
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| panic!("the keyboard is plugged in"));
+        keyboard
+            .send(&Request::ReadKeymap(profile(n), layer))
+            .unwrap_or_else(|e| panic!("read: {e}"))
+            .keymap()
+    }
+
+    #[test]
+    fn an_unchecked_model_is_read_but_its_writes_are_refused() {
+        let rig = Rig::start_as(UNCHECKED, AutoTarget::default(), None);
+        let snapshot = rig.connection();
+        assert_eq!(snapshot.identity, Identity::Known(model(UNCHECKED)));
+        assert_eq!(snapshot.profiles, fixture_snapshot().profiles);
+        let keymap = remapped(1, Layer::Base, "AltLeft", Action::Key(0xe3));
+        rig.worker.write_keymap(profile(1), Layer::Base, keymap);
+        match rig.next() {
+            Event::WriteRefused(identity) => assert_eq!(
+                Event::WriteRefused(identity).problem().as_deref(),
+                Some("Eclipse has not been tested with Onionite V2 Stealth yet, so it only reads it.")
+            ),
+            other => panic!("expected a refused write, got {other:?}"),
+        }
+        rig.worker.select(profile(1));
+        assert!(matches!(rig.next(), Event::WriteRefused(_)));
+        assert_eq!(
+            &stored_keymap(&rig, 1, Layer::Base),
+            fixture_snapshot().profile(profile(1)).keymap(Layer::Base)
+        );
+        assert!(rig.quiet_for(Duration::from_millis(50)).is_empty());
+    }
+
+    #[test]
+    fn auto_switch_leaves_an_unchecked_model_on_its_profile() {
+        let mut settings = Settings::memory();
+        settings.set_auto_switch(true);
+        assert_ne!(settings.target().get(), fixture_snapshot().active);
+        let rig = Rig::start_as(UNCHECKED, settings.target(), None);
+        assert_eq!(rig.connection().active, fixture_snapshot().active);
     }
 
     #[test]

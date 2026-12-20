@@ -10,7 +10,7 @@ mod theme;
 mod tray;
 mod view;
 
-use eclipse_protocol::{Layer, Recording, key_by_id};
+use eclipse_protocol::{Layer, MODELS, Recording, key_by_id};
 use rune::{App, AppSpec, Key, KeyEvent, Mods, Tx};
 
 use crate::model::{Link, State, Tab};
@@ -31,6 +31,14 @@ const HEADLESS_FLAGS: [&str; 10] = [
 
 const FIXTURE: &str =
     include_str!("../../../crates/eclipse-protocol/tests/fixtures/onionite-87-ansi-bl.replies");
+
+const FIXTURE_MODEL: &str = "DPKB_ONIONITE_87_ANSI_BL";
+
+fn fixture_snapshot(hardware_name: &str) -> Option<model::Snapshot> {
+    let model = MODELS.iter().find(|m| m.hardware_name == hardware_name);
+    let recording = Recording::parse(FIXTURE).ok()?;
+    model::Snapshot::from_recording(model::Identity::of(model, hardware_name), &recording)
+}
 
 fn headless() -> bool {
     std::env::args().any(|a| HEADLESS_FLAGS.contains(&a.as_str()))
@@ -62,12 +70,14 @@ fn focus_the_tester(s: &mut State, focused: bool, tx: &mut Tx) {
     }
 }
 
-fn connected(s: &mut State) {
+fn connected_to(s: &mut State, hardware_name: &str) {
     s.link = Link::Connected;
-    s.snapshot = Recording::parse(FIXTURE)
-        .ok()
-        .and_then(|recording| model::Snapshot::from_recording(&recording));
+    s.snapshot = fixture_snapshot(hardware_name);
     s.editing = s.active().unwrap_or(model::FIRST_PROFILE);
+}
+
+fn connected(s: &mut State) {
+    connected_to(s, FIXTURE_MODEL);
 }
 
 fn scene_keys(s: &mut State) {
@@ -108,6 +118,10 @@ fn scene_profiles(s: &mut State) {
     s.tab = Tab::Profiles;
 }
 
+fn scene_unchecked(s: &mut State) {
+    connected_to(s, "ALU87A Onionite V2 Stealth");
+}
+
 fn scene_searching(_: &mut State) {}
 
 fn scene_unavailable(s: &mut State) {
@@ -116,11 +130,12 @@ fn scene_unavailable(s: &mut State) {
 
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 6] = [
+const SCENES: [Scene; 7] = [
     ("keys", scene_keys),
     ("fn-layer", scene_fn_layer),
     ("lighting", scene_lighting),
     ("profiles", scene_profiles),
+    ("unchecked", scene_unchecked),
     ("searching", scene_searching),
     ("unavailable", scene_unavailable),
 ];

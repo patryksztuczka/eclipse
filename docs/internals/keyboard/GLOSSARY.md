@@ -2,7 +2,9 @@
 
 The words the code uses for a Dark Project keyboard and its configuration. Code in `crates/` and `apps/eclipse` uses them as written here.
 
-- **Keyboard**: one connected Onionite V2 (USB vendor `0x342d`, product `0xe40f`, reported as `DPKB_ONIONITE_87_ANSI_BL`), reached through its configuration interface, the HID collection on usage page `0xFF01`.
+- **Keyboard**: one connected Dark Project keyboard of the vendor's common family, reached through its configuration interface. Its Model says which one it is; a Keyboard whose name is in no Model is an unknown model.
+- **Model**: one keyboard of the common family, known by the exact name it reports over USB, with a display name and a physical layout. The Onionite V2 is one Model. See the [keyboard family](protocol.md#keyboard-family).
+- **Checked model**: a Model someone has tried the app on with a real keyboard. The app writes only to a checked model and only reads the others ([Keyboard ADR 0003](adr/0003-write-only-to-models-someone-has-checked.md)).
 - **Request**: one command the app sends, a 255-byte feature report with report id 7. Its first byte is the command; `0x8x` reads, `0x0x` writes.
 - **Reply**: the feature report the keyboard returns for the last Request. Its first byte echoes the command. A Reply that answers another Request is refused.
 - **Profile**: one of the three complete configurations stored on the keyboard, numbered 1 to 3. Exactly one is active, and the keyboard keeps it when it moves to another computer.

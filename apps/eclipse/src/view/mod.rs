@@ -38,6 +38,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                         .py(20.0)
                         .gap(16.0)
                         .child(notice(s, p))
+                        .children(read_only(s, p))
                         .child(match s.tab {
                             _ if s.snapshot.is_none() => waiting(s, p),
                             Tab::Keys => keys::view(s, p),
@@ -84,8 +85,17 @@ fn link(s: &State, p: Palette) -> El {
         (Link::Connected, Some(snapshot)) => {
             let fw = snapshot.firmware;
             (
-                format!("Onionite V2 · firmware {:x}.{:02x}", fw >> 8, fw & 0xff),
-                p.good,
+                format!(
+                    "{} · firmware {:x}.{:02x}",
+                    snapshot.identity.name(),
+                    fw >> 8,
+                    fw & 0xff
+                ),
+                if snapshot.identity.writable() {
+                    p.good
+                } else {
+                    p.warn
+                },
             )
         }
         (Link::Failed(_), _) => ("Keyboard unavailable".to_owned(), p.bad),
@@ -124,6 +134,25 @@ fn notice(s: &State, p: Palette) -> El {
         .child(text(message).key("text").font(BODY).color(p.text).wrap())
 }
 
+fn read_only(s: &State, p: Palette) -> Option<El> {
+    let snapshot = s.snapshot.as_ref().filter(|snap| !snap.identity.writable())?;
+    let notice = row()
+        .key("read-only")
+        .w_full()
+        .padding(12.0)
+        .radius(10.0)
+        .fill(p.raised)
+        .border(1.0, p.warn)
+        .child(
+            text(snapshot.identity.read_only_notice())
+                .key("text")
+                .font(BODY)
+                .color(p.text)
+                .wrap(),
+        );
+    Some(notice)
+}
+
 pub fn waiting(s: &State, p: Palette) -> El {
     let (title, detail) = match &s.link {
         Link::Failed(_) => (
@@ -131,7 +160,7 @@ pub fn waiting(s: &State, p: Palette) -> El {
             "The reason is in the message above. Quit Eclipse and open it again; if that does not help, restart the computer.",
         ),
         _ => (
-            "Connect your Onionite V2",
+            "Connect your Dark Project keyboard",
             "Plug the keyboard into this computer with its USB cable. Eclipse finds it on its own, and your keys, lighting and profiles open here.",
         ),
     };

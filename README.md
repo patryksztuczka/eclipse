@@ -27,7 +27,7 @@ How to use it is in [docs/user/eclipse.md](docs/user/eclipse.md). How the reposi
 
 ## Status
 
-Built and checked on macOS against firmware 20.28: reading, the Keys, Lighting and Profiles tabs, the live test and the menu bar icon. Writes go through the same path as the verified no-op write, but were not exercised on the keyboard while it was unattended. Windows builds in CI and has not been run on a machine.
+Built and checked on macOS against firmware 20.28: reading, the Keys, Lighting and Profiles tabs, the live test and the menu bar icon. Writes go through the same path as the verified no-op write, but were not exercised on the keyboard while it was unattended. Windows builds in CI and has not been run on a machine. Other keyboards of the family are recognised and read, but not written to until someone checks them ([Keyboard ADR 0003](docs/internals/keyboard/adr/0003-write-only-to-models-someone-has-checked.md)).
 
 ## Origin
 

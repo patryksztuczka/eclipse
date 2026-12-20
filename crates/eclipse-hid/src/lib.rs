@@ -4,7 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use eclipse_protocol::{
-    CONFIG_USAGE_PAGE, PAYLOAD_LEN, PRODUCT_ID, REPORT_ID, Reply, ReplyError, Request, VENDOR_ID,
+    CONFIG_USAGE_PAGE, Model, PAYLOAD_LEN, PRODUCT_IDS, REPORT_ID, Reply, ReplyError, Request, VENDOR_ID,
 };
 use hidapi::{HidApi, HidDevice, HidError};
 
@@ -40,6 +40,10 @@ impl From<HidError> for Error {
 
 pub trait Transport {
     fn send(&self, request: &Request) -> Result<Reply, Error>;
+
+    fn product_string(&self) -> &str;
+
+    fn model(&self) -> Option<&'static Model>;
 }
 
 pub trait Port {
@@ -69,29 +73,41 @@ impl Port for Bus {
 
     fn open(&mut self) -> Result<Option<Keyboard>, Error> {
         self.api.reset_devices()?;
-        self.api.add_devices(VENDOR_ID, PRODUCT_ID)?;
-        let Some(path) = self
+        for product_id in PRODUCT_IDS {
+            self.api.add_devices(VENDOR_ID, product_id)?;
+        }
+        let Some(info) = self
             .api
             .device_list()
             .find(|d| d.usage_page() == CONFIG_USAGE_PAGE)
-            .map(|d| d.path().to_owned())
         else {
             return Ok(None);
         };
+        let path = info.path().to_owned();
+        let product_string = info.product_string().unwrap_or_default().to_owned();
+        let model = Model::find(info.product_id(), &product_string);
         let device = self.api.open_path(&path)?;
-        Ok(Some(Keyboard { device, path }))
+        Ok(Some(Keyboard {
+            device,
+            path,
+            product_string,
+            model,
+        }))
     }
 }
 
 pub struct Keyboard {
     device: HidDevice,
     path: CString,
+    product_string: String,
+    model: Option<&'static Model>,
 }
 
 impl fmt::Debug for Keyboard {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Keyboard")
             .field("path", &self.path)
+            .field("product_string", &self.product_string)
             .finish_non_exhaustive()
     }
 }
@@ -115,6 +131,14 @@ impl Transport for Keyboard {
             thread::sleep(RETRY_WAIT);
         }
         Err(last.map_or(Error::NotConnected, Error::Reply))
+    }
+
+    fn product_string(&self) -> &str {
+        &self.product_string
+    }
+
+    fn model(&self) -> Option<&'static Model> {
+        self.model
     }
 }
 

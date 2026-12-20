@@ -1,12 +1,13 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use eclipse_protocol::{Reply, Request, Simulator};
+use eclipse_protocol::{Model, Reply, Request, Simulator};
 
 use crate::{Error, Port, Transport};
 
 #[derive(Debug)]
 struct Keyboard {
     simulator: Simulator,
+    model: &'static Model,
     plugged_in: Option<u64>,
     connections: u64,
     ignore_next_write: bool,
@@ -23,10 +24,11 @@ pub struct Frozen<'a> {
 }
 
 impl SimulatedPort {
-    pub fn plugged_in(simulator: Simulator) -> SimulatedPort {
+    pub fn plugged_in(simulator: Simulator, model: &'static Model) -> SimulatedPort {
         SimulatedPort {
             keyboard: Arc::new(Mutex::new(Keyboard {
                 simulator,
+                model,
                 plugged_in: Some(0),
                 connections: 0,
                 ignore_next_write: false,
@@ -63,9 +65,11 @@ impl Port for SimulatedPort {
     type Transport = SimulatedKeyboard;
 
     fn open(&mut self) -> Result<Option<SimulatedKeyboard>, Error> {
-        Ok(self.lock().plugged_in.map(|connection| SimulatedKeyboard {
+        let keyboard = self.lock();
+        Ok(keyboard.plugged_in.map(|connection| SimulatedKeyboard {
             keyboard: Arc::clone(&self.keyboard),
             connection,
+            model: keyboard.model,
         }))
     }
 }
@@ -74,6 +78,7 @@ impl Port for SimulatedPort {
 pub struct SimulatedKeyboard {
     keyboard: Arc<Mutex<Keyboard>>,
     connection: u64,
+    model: &'static Model,
 }
 
 impl Transport for SimulatedKeyboard {
@@ -89,5 +94,13 @@ impl Transport for SimulatedKeyboard {
             keyboard.simulator.answer(request)
         };
         reply.answering(request).map_err(Error::Reply)
+    }
+
+    fn product_string(&self) -> &str {
+        self.model.hardware_name
+    }
+
+    fn model(&self) -> Option<&'static Model> {
+        Some(self.model)
     }
 }
