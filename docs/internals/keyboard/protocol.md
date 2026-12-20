@@ -20,6 +20,7 @@ The vendor's panel drives about 25 models with one class, `CommonKeyboardSeries`
 
 - Requests go out as feature reports with report id 7 and 255 bytes of payload, on the `0xFF01` collection (interface 2). The answer is read back with a get-feature report; the keyboard needs about 20 ms, and `eclipse-hid` retries six times, 40 ms apart.
 - Opening this collection on macOS needs no Input Monitoring permission. The `0xFF00` collection sends an input report `0xF1` when the active profile changes, but reading it would need that permission, so the app polls the active profile every 700 ms instead.
+- Fn held alone sends no input report on any interface: the boot keyboard (interface 0), every collection of interface 1 including `0xFF00`, and `0xFF01`. Fn + F1 on a layer that maps it to F1 arrives as a plain F1 on interface 0. Checked on firmware 20.28 by reading every collection while Fn was pressed, held and released.
 - A reply's byte *n* is the write payload's byte *n − 1*: a read returns the record shifted by one behind the echoed command.
 
 ## Commands in use
