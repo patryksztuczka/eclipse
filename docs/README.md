@@ -12,6 +12,7 @@ The [README](../README.md) has the quickstart. The runbooks:
 
 - [Development](operations/development.md): toolchain, running the app, pictures of the UI without a keyboard, reading a keyboard, Git hooks
 - [CI](operations/ci.md): what runs on every push
+- [Release](operations/release.md): cutting a version, signing and notarizing, the credentials it needs
 
 ## I work on this repository
 

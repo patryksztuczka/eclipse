@@ -14,7 +14,7 @@ The app keeps its settings and the first backup of each keyboard in the platform
 
 Errors go to `eclipse.log` in the same folder, one line each with a UTC timestamp. Past 1 MB the app renames it to `eclipse.old.log` and starts a new one. Headless runs (`--snap`, `--tree` and the other scene flags) write no log.
 
-"Open at login" registers a login item that starts the app with `--background`. On Windows it is a `Run` registry value for the running executable. On macOS it needs the bundle: `cargo xtask bundle` builds `target/bundle/Eclipse.app` with a LaunchAgent in `Contents/Library/LaunchAgents/`; move it to `/Applications`, open it from there, then turn the switch on. From `cargo run` the Profiles tab shows an error instead. The bundle is signed ad hoc, so macOS may ask to approve it in System Settings → General → Login Items.
+"Open at login" registers a login item that starts the app with `--background`. On Windows it is a `Run` registry value for the running executable. On macOS it needs the bundle: `cargo xtask bundle` builds `target/bundle/Eclipse.app` with a LaunchAgent in `Contents/Library/LaunchAgents/`; move it to `/Applications`, open it from there, then turn the switch on. From `cargo run` the Profiles tab shows an error instead. The bundle is signed ad hoc, so macOS may ask to approve it in System Settings → General → Login Items. A released `.dmg` is signed with Developer ID ([Release](release.md)).
 
 ## Seeing the UI without a keyboard
 

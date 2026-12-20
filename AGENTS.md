@@ -32,6 +32,7 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 | `cargo xtask comments` | fails on a prose comment |
 | `cargo xtask setup` | installs the `commit-msg` and `pre-push` Git hooks |
 | `cargo xtask bundle` | macOS: a release build packed as `target/bundle/Eclipse.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
+| `cargo xtask release` | macOS: a universal `Eclipse-<version>.dmg`, signed with Developer ID, notarized and stapled ([docs/operations/release.md](docs/operations/release.md)). The tag workflow runs it; locally it needs the certificate and the notary profile |
 | `cargo run -p eclipse -- --tree target/tree.json --scene keys` | writes the accessibility tree of a scene to `target/tree.json`, for checking keys, labels and roles |
 
 The scenes are `keys`, `fn-layer`, `lighting`, `per-key`, `profiles`, `unchecked`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
@@ -51,6 +52,7 @@ The scenes are `keys`, `fn-layer`, `lighting`, `per-key`, `profiles`, `unchecked
 | starting at login | `apps/eclipse/src/login.rs`, and the bundle in `xtask` |
 | a UI state worth a picture | a scene in `apps/eclipse/src/main.rs` and its name in `xtask/src/main.rs` |
 | a repository task | a subcommand in `xtask/src/main.rs` |
+| a release | a `v<version>` tag on `master`; `.github/workflows/release.yml` builds and publishes it |
 | a term | the [Keyboard glossary](docs/internals/keyboard/GLOSSARY.md) |
 | a decision worth remembering | an ADR (the `domain-modeling` skill) |
 | something about the protocol the code cannot show | [docs/internals/keyboard/protocol.md](docs/internals/keyboard/protocol.md) |

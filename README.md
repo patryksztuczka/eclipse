@@ -12,6 +12,7 @@ cargo xtask setup                # once per clone: Git hooks
 cargo xtask verify               # what CI runs
 cargo xtask snap                 # pictures of every screen in target/snaps/, no keyboard needed
 cargo xtask bundle               # macOS: target/bundle/Eclipse.app, for Open at login
+cargo xtask release              # macOS: signed, notarized Eclipse-<version>.dmg (docs/operations/release.md)
 ```
 
 How to use it is in [docs/user/eclipse.md](docs/user/eclipse.md). How the repository works is in [AGENTS.md](AGENTS.md) and [docs/](docs/README.md).
@@ -23,7 +24,7 @@ How to use it is in [docs/user/eclipse.md](docs/user/eclipse.md). How the reposi
 | `crates/eclipse-protocol` | the keyboard's wire format: Requests, Replies, Keymaps, Actions, Lighting; pure and tested against recorded replies |
 | `crates/eclipse-hid` | finds the keyboard and exchanges feature reports over hidapi |
 | `apps/eclipse` | the Rune app: window, menu bar icon, background worker |
-| `xtask` | `cargo xtask verify`, `snap`, `setup` |
+| `xtask` | `cargo xtask verify`, `snap`, `setup`, `bundle`, `release` |
 
 ## Status
 
