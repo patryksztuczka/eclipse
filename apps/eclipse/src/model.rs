@@ -8,7 +8,7 @@ use eclipse_protocol::{
 use rune::{AppHandle, Tray};
 
 use crate::device::{Event, Worker, Write};
-use crate::settings::Settings;
+use crate::settings::{Role, Settings};
 use crate::tester::Tester;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -259,6 +259,12 @@ impl State {
         self.snapshot
             .as_ref()
             .map(|s| s.profile(self.editing).keymap(self.layer))
+    }
+
+    pub fn role_shown(&self) -> Role {
+        self.settings
+            .role(self.editing)
+            .unwrap_or_else(Role::of_this_computer)
     }
 
     pub fn action(&self, slot: usize) -> Option<Action> {

@@ -3,12 +3,10 @@ use eclipse_protocol::{
 };
 
 use crate::model::Group;
+use crate::settings::Role;
 
-fn mac() -> bool {
-    cfg!(target_os = "macos")
-}
-
-fn usage_cap(code: u8) -> String {
+fn usage_cap(code: u8, role: Role) -> String {
+    let mac = role == Role::Mac;
     let short = match code {
         0x28 => "Enter",
         0x29 => "Esc",
@@ -28,11 +26,11 @@ fn usage_cap(code: u8) -> String {
         0x65 => "Menu",
         0xe0 | 0xe4 => "Ctrl",
         0xe1 | 0xe5 => "Shift",
-        0xe2 if mac() => "⌥ Opt",
-        0xe6 if mac() => "⌥ Opt",
+        0xe2 if mac => "⌥ Opt",
+        0xe6 if mac => "⌥ Opt",
         0xe2 => "Alt",
         0xe6 => "AltGr",
-        0xe3 | 0xe7 if mac() => "⌘ Cmd",
+        0xe3 | 0xe7 if mac => "⌘ Cmd",
         0xe3 | 0xe7 => "Win",
         _ => "",
     };
@@ -42,11 +40,11 @@ fn usage_cap(code: u8) -> String {
     usage_by_code(code).map_or_else(|| format!("#{code:02x}"), |u| u.label.to_owned())
 }
 
-pub fn cap(action: Action) -> String {
+pub fn cap(action: Action, role: Role) -> String {
     match action {
         Action::Disabled => "—".into(),
-        Action::Key(code) => usage_cap(code),
-        Action::Combo { mods, usage } => format!("{}{}", mods_prefix(mods), usage_cap(usage)),
+        Action::Key(code) => usage_cap(code, role),
+        Action::Combo { mods, usage } => format!("{}{}", mods_prefix(mods, role), usage_cap(usage, role)),
         Action::Consumer(c) => consumer_cap(c).to_owned(),
         Action::Mouse(b) => b.label().unwrap_or("Mouse").to_owned(),
         Action::ProfileCycle(p) => match p {
@@ -87,7 +85,7 @@ fn firmware_cap(f: FirmwareCode) -> String {
     }
 }
 
-fn mods_prefix(mods: Mods) -> String {
+fn mods_prefix(mods: Mods, role: Role) -> String {
     let mut out = String::new();
     for (flag, mac_sym, pc) in [
         (Mods::CTRL, "⌃", "Ctrl+"),
@@ -96,19 +94,25 @@ fn mods_prefix(mods: Mods) -> String {
         (Mods::META, "⌘", "Win+"),
     ] {
         if mods.contains(flag) {
-            out.push_str(if mac() { mac_sym } else { pc });
+            out.push_str(if role == Role::Mac { mac_sym } else { pc });
         }
     }
     out
 }
 
-pub fn describe(action: Action) -> String {
+pub fn describe(action: Action, role: Role) -> String {
     match action {
         Action::Disabled => "Nothing (disabled)".into(),
         Action::Key(code) => {
             usage_by_code(code).map_or_else(|| format!("Key {code:#04x}"), |u| u.label.into())
         }
-        Action::Combo { mods, usage } => format!("{}{}", mods_prefix(mods), describe(Action::Key(usage))),
+        Action::Combo { mods, usage } => {
+            format!(
+                "{}{}",
+                mods_prefix(mods, role),
+                describe(Action::Key(usage), role)
+            )
+        }
         Action::Consumer(c) => c
             .label()
             .map_or_else(|| format!("Media key {}", c.0), str::to_owned),
@@ -192,7 +196,17 @@ mod tests {
 
     #[test]
     fn unknown_firmware_functions_are_named_by_number() {
-        assert_eq!(cap(Action::Firmware(FirmwareCode(21))), "FW 21");
-        assert!(describe(Action::Firmware(FirmwareCode(21))).contains("21"));
+        assert_eq!(cap(Action::Firmware(FirmwareCode(21)), Role::Windows), "FW 21");
+        assert!(describe(Action::Firmware(FirmwareCode(21)), Role::Windows).contains("21"));
+    }
+
+    #[test]
+    fn modifier_caps_follow_the_role_of_the_profile() {
+        let left_win = Action::Key(0xe3);
+        let right_alt = Action::Key(0xe6);
+        assert_eq!(cap(left_win, Role::Windows), "Win");
+        assert_eq!(cap(right_alt, Role::Windows), "AltGr");
+        assert_eq!(cap(left_win, Role::Mac), "⌘ Cmd");
+        assert_eq!(cap(right_alt, Role::Mac), "⌥ Opt");
     }
 }

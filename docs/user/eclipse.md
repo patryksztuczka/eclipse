@@ -18,6 +18,8 @@ Open the **Keys** tab and click a key on the picture. The panel below lists what
 
 A purple dot marks a key that differs from the factory layout. **Reset** puts the selected key back.
 
+The picture names modifiers the way the Profile's computer does: Win and Alt on a Profile marked **Windows**, ⌘ Cmd and ⌥ Opt on one marked **Mac**. A Profile with no mark uses the names of the computer Eclipse runs on.
+
 **Fn layer** shows what each key does while you hold Fn, the key with the Dark Project logo right of the right Alt.
 
 The three profile buttons choose which Profile you are editing. The one with **●** is the one the keyboard uses now; **Use on keyboard** switches to the one you are editing.

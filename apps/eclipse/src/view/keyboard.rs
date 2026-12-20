@@ -3,6 +3,7 @@ use rune::{El, TextStyle, el, text};
 
 use crate::labels;
 use crate::model::State;
+use crate::settings::Role;
 use crate::tester;
 use crate::theme::{Palette, rgb};
 use crate::view::widgets::{self, BODY};
@@ -198,19 +199,19 @@ pub fn view(s: &State, p: Palette) -> El {
     )
 }
 
-pub fn colours(p: Palette, colours: Option<&PerKeyColours>) -> El {
+pub fn colours(p: Palette, role: Role, colours: Option<&PerKeyColours>) -> El {
     frame(
         p,
         caps().into_iter().filter_map(|cap| {
             let key = key_by_id(cap.id)?;
-            Some(lit_cap(p, cap, colours.and_then(|c| c.colour(key.slot))))
+            Some(lit_cap(p, role, cap, colours.and_then(|c| c.colour(key.slot))))
         }),
     )
 }
 
-fn lit_cap(p: Palette, cap: Cap, colour: Option<Rgb>) -> El {
+fn lit_cap(p: Palette, role: Role, cap: Cap, colour: Option<Rgb>) -> El {
     let name = physical_label(cap.id);
-    let legend = usage_by_id(cap.id).map_or_else(|| name.clone(), |u| labels::cap(Action::Key(u.code)));
+    let legend = usage_by_id(cap.id).map_or_else(|| name.clone(), |u| labels::cap(Action::Key(u.code), role));
     let long = legend.chars().count() as f32 > cap.w * 4.5;
     let w = cap.w * UNIT - GAP;
     let lit = colour.filter(|c| *c != Rgb::new(0, 0, 0));
@@ -250,7 +251,8 @@ fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: b
     let action = s.action(slot);
     let changed = connected && s.is_changed(slot);
     let selected = s.selected == Some(slot);
-    let legend = action.map_or_else(|| physical_label(cap.id), labels::cap);
+    let role = s.role_shown();
+    let legend = action.map_or_else(|| physical_label(cap.id), |a| labels::cap(a, role));
     let long = legend.chars().count() as f32 > cap.w * 4.5;
     let (fill, edge) = if selected {
         (p.accent_soft, p.accent)
@@ -259,7 +261,7 @@ fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: b
     } else {
         (p.cap, p.cap_edge)
     };
-    let name = action.map_or_else(|| physical_label(cap.id), labels::describe);
+    let name = action.map_or_else(|| physical_label(cap.id), |a| labels::describe(a, role));
     el().key(cap.id)
         .absolute(PAD + cap.x * UNIT, PAD + cap.y * UNIT)
         .size(cap.w * UNIT - GAP, UNIT - GAP)

@@ -113,7 +113,9 @@ fn per_key(s: &State, p: Palette) -> El {
             Some(why) => note.help(why),
             None => note,
         })
-        .child(keyboard::on_layout(s, p, || keyboard::colours(p, colours)))
+        .child(keyboard::on_layout(s, p, || {
+            keyboard::colours(p, s.role_shown(), colours)
+        }))
 }
 
 fn preview(l: &Lighting, p: Palette) -> El {

@@ -3,6 +3,7 @@ use rune::{El, col, el, row, text};
 
 use crate::labels;
 use crate::model::{Group, State};
+use crate::settings::Role;
 use crate::theme::Palette;
 use crate::view::keyboard;
 use crate::view::widgets::{self, BODY, HEADING, MONO, SMALL, STRONG};
@@ -95,6 +96,7 @@ fn inspector(s: &State, p: Palette) -> El {
     let current = s.action(slot);
     let factory = s.factory_action(slot);
     let changed = current != factory;
+    let role = s.role_shown();
     let title = keyboard::physical_label(id);
     card.child(
         row()
@@ -109,14 +111,14 @@ fn inspector(s: &State, p: Palette) -> El {
             .child(text(title).key("title").font(HEADING).color(p.text))
             .child(text("→").key("arrow").font(HEADING).color(p.faint))
             .child(
-                text(current.map_or_else(|| "—".into(), labels::describe))
+                text(current.map_or_else(|| "—".into(), |a| labels::describe(a, role)))
                     .key("current")
                     .font(HEADING)
                     .color(if changed { p.accent_text } else { p.text }),
             )
             .child(row().key("spacer").grow(1.0))
             .child(if changed {
-                let factory_label = factory.map_or_else(|| "—".into(), labels::describe);
+                let factory_label = factory.map_or_else(|| "—".into(), |a| labels::describe(a, role));
                 row()
                     .key("reset-row")
                     .gap(10.0)
@@ -173,35 +175,35 @@ fn inspector(s: &State, p: Palette) -> El {
                 .map(|(i, action)| {
                     widgets::chip(
                         format!("choice-{i}"),
-                        choice_label(action),
+                        choice_label(action, role),
                         current == Some(action),
                         p,
                         move |s: &mut State| s.assign(slot, action),
                     )
-                    .help(labels::describe(action))
+                    .help(labels::describe(action, role))
                 }),
         ),
     )
 }
 
-fn choice_label(action: Action) -> String {
+fn choice_label(action: Action, role: Role) -> String {
     match action {
         Action::Key(code @ 0xe0..=0xe7) => {
             format!(
                 "{} {}",
                 if code < 0xe4 { "Left" } else { "Right" },
-                labels::cap(action)
+                labels::cap(action, role)
             )
         }
         Action::Key(_) | Action::Consumer(_) => {
-            let cap = labels::cap(action);
+            let cap = labels::cap(action, role);
             if cap.is_empty() {
-                labels::describe(action)
+                labels::describe(action, role)
             } else {
                 cap
             }
         }
-        _ => labels::describe(action),
+        _ => labels::describe(action, role),
     }
 }
 
