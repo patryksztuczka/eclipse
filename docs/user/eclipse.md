@@ -2,6 +2,10 @@
 
 Eclipse sets up a Dark Project keyboard over its USB cable. Everything you change is stored on the keyboard at once and keeps working on any computer, with or without Eclipse.
 
+## Installing
+
+Download `Eclipse-<version>.dmg` from the project's GitHub Releases, open it and drag Eclipse to Applications. It runs on macOS 13 or later, on Apple silicon and Intel Macs. Open it from Applications; the first time, macOS asks whether to open an app downloaded from the internet.
+
 ## Which keyboards it writes to
 
 Eclipse recognises the Dark Project keyboards that the vendor's own panel drives: Onionite, Violet, Midnight, Daylight, Bushido, Celestial, Delta and Fuji. The header shows the name of the one you plugged in.

@@ -21,7 +21,8 @@ fn main() -> ExitCode {
         Some("setup") => setup(&root),
         Some("snap") => snap(&root),
         Some("bundle") => bundle(&root),
-        _ => Err("usage: cargo xtask <verify | comments | setup | snap | bundle>".to_owned()),
+        Some("release") => release(&root),
+        _ => Err("usage: cargo xtask <verify | comments | setup | snap | bundle | release>".to_owned()),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -203,11 +204,52 @@ fn agent_plist() -> String {
     )
 }
 
-fn bundle(root: &Path) -> Result<(), String> {
-    if !cfg!(target_os = "macos") {
-        return Err("bundle builds a macOS .app; on other platforms run target/release/eclipse".to_owned());
+fn macos_only(task: &str) -> Result<(), String> {
+    if cfg!(target_os = "macos") {
+        Ok(())
+    } else {
+        Err(format!(
+            "{task} builds a macOS .app; on other platforms run target/release/eclipse"
+        ))
     }
-    cargo(root, &["build", "--release", "--locked", "-p", "eclipse"])?;
+}
+
+fn run(program: &str, args: &[&str]) -> Result<(), String> {
+    eprintln!("xtask: {program} {}", args.join(" "));
+    let status = Command::new(program)
+        .args(args)
+        .status()
+        .map_err(|e| format!("could not run {program}: {e}"))?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("{program} {} failed", args.join(" ")))
+    }
+}
+
+fn output(program: &str, args: &[&str]) -> Result<String, String> {
+    let out = Command::new(program)
+        .args(args)
+        .output()
+        .map_err(|e| format!("could not run {program}: {e}"))?;
+    let text = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    if out.status.success() {
+        Ok(text)
+    } else {
+        Err(format!("{program} {} failed:\n{text}", args.join(" ")))
+    }
+}
+
+fn text(path: &Path) -> Result<&str, String> {
+    path.to_str()
+        .ok_or_else(|| format!("{} is not valid UTF-8", path.display()))
+}
+
+fn assemble(root: &Path, binary: &Path) -> Result<PathBuf, String> {
     let app = root.join("target").join("bundle").join("Eclipse.app");
     let contents = app.join("Contents");
     if app.exists() {
@@ -226,20 +268,222 @@ fn bundle(root: &Path) -> Result<(), String> {
             .join(format!("{APP_ID}.agent.plist")),
         agent_plist(),
     )?;
-    let binary = contents.join("MacOS").join("eclipse");
     std::fs::create_dir_all(contents.join("MacOS")).map_err(|e| e.to_string())?;
-    std::fs::copy(root.join("target/release/eclipse"), &binary).map_err(|e| e.to_string())?;
-    let signed = Command::new("codesign")
-        .args(["--force", "--deep", "--sign", "-"])
-        .arg(&app)
-        .status()
-        .map_err(|e| format!("could not run codesign: {e}"))?;
-    if !signed.success() {
-        return Err("codesign failed".to_owned());
-    }
+    std::fs::copy(binary, contents.join("MacOS").join("eclipse")).map_err(|e| e.to_string())?;
+    Ok(app)
+}
+
+fn bundle(root: &Path) -> Result<(), String> {
+    macos_only("bundle")?;
+    cargo(root, &["build", "--release", "--locked", "-p", "eclipse"])?;
+    let app = assemble(root, &root.join("target/release/eclipse"))?;
+    run("codesign", &["--force", "--sign", "-", text(&app)?])?;
     eprintln!(
         "xtask: {} (move it to /Applications before turning on Open at login)",
         app.display()
+    );
+    Ok(())
+}
+
+const MAC_TARGETS: [&str; 2] = ["aarch64-apple-darwin", "x86_64-apple-darwin"];
+
+const NOTARY_PROFILE: &str = "eclipse-notary";
+
+fn developer_ids(listing: &str) -> Vec<String> {
+    let mut found: Vec<String> = listing
+        .lines()
+        .filter_map(|line| {
+            let start = line.find("\"Developer ID Application: ")?;
+            let name = &line[start + 1..];
+            Some(name[..name.find('"')?].to_owned())
+        })
+        .collect();
+    found.sort();
+    found.dedup();
+    found
+}
+
+fn signing_identity() -> Result<String, String> {
+    if let Ok(identity) = std::env::var("ECLIPSE_SIGN_IDENTITY") {
+        return Ok(identity);
+    }
+    let listing = output("security", &["find-identity", "-v", "-p", "codesigning"])?;
+    let mut found = developer_ids(&listing);
+    match found.len() {
+        1 => Ok(found.remove(0)),
+        0 => Err(
+            "no \"Developer ID Application\" certificate in the keychain; docs/operations/release.md says how to get one"
+                .to_owned(),
+        ),
+        _ => Err(format!(
+            "several Developer ID certificates; pick one with ECLIPSE_SIGN_IDENTITY:\n{}",
+            found.join("\n")
+        )),
+    }
+}
+
+fn notary_auth() -> Vec<String> {
+    let key = [
+        "ECLIPSE_NOTARY_KEY",
+        "ECLIPSE_NOTARY_KEY_ID",
+        "ECLIPSE_NOTARY_ISSUER",
+    ]
+    .map(|name| std::env::var(name).ok());
+    if let [Some(key), Some(id), Some(issuer)] = key {
+        return vec![
+            "--key".into(),
+            key,
+            "--key-id".into(),
+            id,
+            "--issuer".into(),
+            issuer,
+        ];
+    }
+    let profile = std::env::var("ECLIPSE_NOTARY_PROFILE").unwrap_or_else(|_| NOTARY_PROFILE.to_owned());
+    vec!["--keychain-profile".into(), profile]
+}
+
+fn json_field<'a>(json: &'a str, field: &str) -> Option<&'a str> {
+    let key = format!("\"{field}\":\"");
+    let rest = &json[json.find(&key)? + key.len()..];
+    Some(&rest[..rest.find('"')?])
+}
+
+fn universal_binary(root: &Path) -> Result<PathBuf, String> {
+    let installed = output("rustup", &["target", "list", "--installed"])?;
+    for target in MAC_TARGETS {
+        if !installed.lines().any(|line| line.trim() == target) {
+            return Err(format!("missing Rust target; run `rustup target add {target}`"));
+        }
+        cargo(
+            root,
+            &[
+                "build",
+                "--release",
+                "--locked",
+                "-p",
+                "eclipse",
+                "--target",
+                target,
+            ],
+        )?;
+    }
+    let universal = root.join("target").join("bundle").join("eclipse");
+    std::fs::create_dir_all(root.join("target").join("bundle")).map_err(|e| e.to_string())?;
+    let slices: Vec<PathBuf> = MAC_TARGETS
+        .iter()
+        .map(|target| root.join("target").join(target).join("release").join("eclipse"))
+        .collect();
+    let mut args = vec!["-create", "-output", text(&universal)?];
+    for slice in &slices {
+        args.push(text(slice)?);
+    }
+    run("lipo", &args)?;
+    Ok(universal)
+}
+
+fn disk_image(root: &Path, app: &Path, version: &str) -> Result<PathBuf, String> {
+    let bundle = root.join("target").join("bundle");
+    let staging = bundle.join("dmg");
+    if staging.exists() {
+        std::fs::remove_dir_all(&staging).map_err(|e| e.to_string())?;
+    }
+    std::fs::create_dir_all(&staging).map_err(|e| e.to_string())?;
+    run("ditto", &[text(app)?, text(&staging.join("Eclipse.app"))?])?;
+    run(
+        "ln",
+        &["-s", "/Applications", text(&staging.join("Applications"))?],
+    )?;
+    let dmg = bundle.join(format!("Eclipse-{version}.dmg"));
+    run(
+        "hdiutil",
+        &[
+            "create",
+            "-volname",
+            "Eclipse",
+            "-srcfolder",
+            text(&staging)?,
+            "-ov",
+            "-format",
+            "UDZO",
+            text(&dmg)?,
+        ],
+    )?;
+    Ok(dmg)
+}
+
+fn notarize(dmg: &Path) -> Result<(), String> {
+    let auth = notary_auth();
+    let mut args = vec![
+        "notarytool",
+        "submit",
+        text(dmg)?,
+        "--wait",
+        "--output-format",
+        "json",
+    ];
+    args.extend(auth.iter().map(String::as_str));
+    eprintln!(
+        "xtask: xcrun notarytool submit {} --wait (takes a few minutes)",
+        dmg.display()
+    );
+    let reply = output("xcrun", &args)?;
+    if json_field(&reply, "status") == Some("Accepted") {
+        return Ok(());
+    }
+    let id = json_field(&reply, "id").unwrap_or("<submission id>");
+    Err(format!(
+        "Apple did not accept the notarization:\n{reply}\nThe reasons: xcrun notarytool log {id} {}",
+        auth.join(" ")
+    ))
+}
+
+fn release(root: &Path) -> Result<(), String> {
+    macos_only("release")?;
+    let identity = signing_identity()?;
+    let version = env!("CARGO_PKG_VERSION");
+    let binary = universal_binary(root)?;
+    let app = assemble(root, &binary)?;
+    run(
+        "codesign",
+        &[
+            "--force",
+            "--options",
+            "runtime",
+            "--timestamp",
+            "--sign",
+            &identity,
+            text(&app)?,
+        ],
+    )?;
+    run("codesign", &["--verify", "--strict", "--verbose=2", text(&app)?])?;
+    let dmg = disk_image(root, &app, version)?;
+    run(
+        "codesign",
+        &["--force", "--timestamp", "--sign", &identity, text(&dmg)?],
+    )?;
+    notarize(&dmg)?;
+    run("xcrun", &["stapler", "staple", text(&dmg)?])?;
+    run(
+        "spctl",
+        &[
+            "--assess",
+            "--type",
+            "open",
+            "--context",
+            "context:primary-signature",
+            "--verbose",
+            text(&dmg)?,
+        ],
+    )?;
+    let sum = output("shasum", &["-a", "256", text(&dmg)?])?;
+    let hash = sum.split_whitespace().next().unwrap_or_default();
+    let name = format!("Eclipse-{version}.dmg");
+    let checksum = dmg.with_file_name(format!("{name}.sha256"));
+    std::fs::write(&checksum, format!("{hash}  {name}\n")).map_err(|e| e.to_string())?;
+    eprintln!(
+        "xtask: {} signed by {identity}, notarized and stapled",
+        dmg.display()
     );
     Ok(())
 }
@@ -256,5 +500,28 @@ mod tests {
             "    // VENDOR: hidapi on macOS returns the report id twice"
         ));
         assert!(!comment_problem("let url = \"https://example.com\";"));
+    }
+
+    #[test]
+    fn only_developer_id_certificates_sign_a_release() {
+        let listing = r#"  1) AD51 "Apple Development: someone@example.com (9DV786RAH2)"
+  2) 0F3C "Developer ID Application: Patryk Sztuczka (6AH2X3Z6Q4)"
+     2 valid identities found"#;
+        assert_eq!(
+            developer_ids(listing),
+            ["Developer ID Application: Patryk Sztuczka (6AH2X3Z6Q4)"]
+        );
+        assert!(developer_ids("     0 valid identities found").is_empty());
+    }
+
+    #[test]
+    fn a_notarization_reply_gives_its_status_and_id() {
+        let reply = r#"{"id":"2efe2717-52ef-43a5-96dc-0797e4ca1041","message":"Processing complete","status":"Invalid"}"#;
+        assert_eq!(json_field(reply, "status"), Some("Invalid"));
+        assert_eq!(
+            json_field(reply, "id"),
+            Some("2efe2717-52ef-43a5-96dc-0797e4ca1041")
+        );
+        assert_eq!(json_field(reply, "missing"), None);
     }
 }
