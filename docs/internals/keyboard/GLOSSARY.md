@@ -18,6 +18,12 @@ The words the code uses for a Dark Project keyboard and its configuration. Code 
 - **Profile settings**: the per-Profile record that holds the Lighting, the debounce time and settings the app does not read yet, such as the polling rate and input latency. The app writes the parts it does not change back as it read them.
 - **Lighting**: the Effect, brightness, speed, direction and colour of one Profile, the part of its Profile settings the Lighting tab edits.
 - **Effect**: one of the fifteen lighting animations, from Wave to Per-key.
+- **Per-key colours**: one colour for every Slot of the keyboard, used when the Effect is Per-key. A key's LED has the same index as its Slot.
+- **Colour slot**: one of the five Per-key colours designs each Profile stores, numbered 1 to 5. The lighting record names the one in use.
+- **Macro**: a recorded list of at most 80 Macro events, played when a key's Action is a macro. The keyboard stores up to 10, numbered 1 to 10.
+- **Macro event**: one key or mouse button going down or up in a Macro, with the delay in milliseconds before it, at most 32767.
+- **Repeat mode**: how a key that plays a Macro repeats it: once, a set number of times, on and off with each press, or for as long as the key is held. Each Slot of each Layer has one.
+- **Snap tap**: a Profile's on/off switch and its list of up to 40 key pairs, each with a kind byte whose meaning is unknown. The usual meaning of the name is that the last key pressed of a held pair wins; no keyboard has confirmed it here.
 - **Mac layout**: the panel's preset that swaps the left Alt and Windows keys in one Profile ([Keyboard ADR 0002](adr/0002-a-mac-layout-in-a-profile-not-the-firmware-mac-mode.md)).
 - **Role**: the computer a Profile is for, Windows or Mac, kept on this computer only. Each Role belongs to at most one Profile.
 - **Auto switch**: selecting the Profile whose Role matches this computer whenever the Keyboard connects.
