@@ -9,14 +9,14 @@ You own the contract. The structure changes; the behaviour does not. If the clea
 
 Open a todo list with the eight steps.
 
-1. **Pin the behaviour.** Read the code to learn its contract, then write what holds it: a characterization test through the public seam, a snapshot of a response, or a script that compares old and new outputs. Where the area has no tests, write the pin before moving anything. A green typecheck and lint are not a pin.
+1. **Pin the behaviour.** Read the code to learn its contract, then write what holds it: a characterization test through the public seam, the bytes a Request encodes, a `cargo xtask snap` picture, or a script that compares old and new outputs. Where the area has no tests, write the pin before moving anything. A green `cargo check` and clippy are not a pin.
 2. **Name the missing structure** with the `principle-model-the-domain` skill. Keep boring code that is already clear and local. The reshape must delete branches or invalid states, not add indirection.
 3. **Name the target shape**: the module layout, types and call graph you would build today. If it crosses a module boundary, run the `architect` skill.
 4. **Subtract first** (the `principle-subtract-before-you-add` skill): dead code, one-caller wrappers, redundant validators, orphan references.
 5. **Move in small steps**, each keeping the pin green. For an API reshape, move every caller and delete the old API in the same change (the `principle-no-shims` skill). Check every rename against the files, including strings, docs, lint messages and skill links that a type check cannot see.
-6. **Prove nothing changed** on the real thing, not "it compiles": rerun the pin, and for a larger reshape run the comparison script or drive the feature with the `verify-web` or `verify-mobile` skill.
+6. **Prove nothing changed** on the real thing, not "it compiles": rerun the pin, and for a larger reshape run the comparison script, compare `cargo xtask snap` pictures from before and after, or run `cargo run -p onionite` with the keyboard plugged in and use the feature.
 7. **Keep it only if it reads better** (the `principle-minimize-reader-load` skill). If the diff does not cut layers or state somewhere, revert it.
-8. **Order the commits**: the subtraction, then the reshape, then any follow-up, each green on its own. Open the pull request with the `file-pr` skill.
+8. **Order the commits**: the subtraction, then the reshape, then any follow-up, each green on its own. Commit to `master` with the `babysit-git` skill, or open a pull request with the `file-pr` skill when the owner asks for one.
 
 ## When you are a delegate
 

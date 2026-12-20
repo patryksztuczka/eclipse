@@ -10,9 +10,9 @@ The symptom is where a wrong state became visible. The root cause is the first p
 
 ## How
 
-1. Reproduce first, on the surface where the bug shows: the app through the `verify-web` skill, the CLI through `pnpm cli`, the api with a request. A unit test proves a branch, not that the bug is gone.
+1. Reproduce first, on the surface where the bug shows: the panel with `cargo run -p onionite` and the keyboard plugged in, a scene through `cargo xtask snap` or `cargo run -p onionite -- --tree --scene <scene>`, what the keyboard stores through `cargo run -p onionite-hid --example read`. A unit test proves a branch, not that the bug is gone.
 2. Ask "why" at each step until the answer is a wrong decision in the code, not a consequence of an earlier one.
-3. When stuck, look at the real state: the span and log fields (`obs.logs`), the row in Postgres, the decoded value. Do not guess.
+3. When stuck, look at the real state: the Reply bytes in a backup file or from the `read` example, the decoded value, the `State` the view drew from. Do not guess.
 4. Decide whether the state that triggered the symptom is legitimate.
    - It is: the code that broke on it is the root cause, and handling the state there is the fix.
    - It is not: find what produced it. A check where it broke only hides the bug.
@@ -20,8 +20,8 @@ The symptom is where a wrong state became visible. The root cause is the first p
 
 ## What hides a bug
 
-`Effect.catch` that turns a failure into a default value, `Effect.retry` on an error that is not transient (`retry.while`), `Option.getOrElse` on something that should always exist, a clamped number, a swallowed decode error, an `orElse` back to an empty list. Each one is a fix only when the state is legitimate and the fallback is a valid domain answer (`errors.context`).
+`unwrap_or_default()` that turns an `Err` into a default value, a retry on an error that is not transient, `unwrap_or` on an `Option` that should always be `Some`, a clamped number, a swallowed `ReplyError`, an `.ok()` that drops the reason. Each one is a fix only when the state is legitimate and the fallback is a valid domain answer.
 
-When a fix needs a paragraph to justify it, the code is wrong. When the deciding fact took a long dig to find, add the log field or span attribute that would have shown it at first look.
+When a fix needs a paragraph to justify it, the code is wrong. When the deciding fact took a long dig to find, put that fact in the typed error and its message, the way `ReplyError::WrongEcho` names both commands, so it shows at first look.
 
 Two fixes on the same premise that both failed: stop and use the `principle-attack-the-premise` skill.

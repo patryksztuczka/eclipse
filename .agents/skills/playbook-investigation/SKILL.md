@@ -7,11 +7,11 @@ description: Answer a read-only question about the code with a cited explanation
 
 You own the answer. Investigations change no code and open no pull request.
 
-1. **Explore.** For a question about one module, read it yourself. For a subsystem across several files or apps, split the question into two to four angles and spawn one read-only Explore subagent per angle in a single message. Each returns the components with file paths, the flow step by step, where the slice meets the rest, what surprised it, and what it could not trace. Reconcile contradictions by reading the code yourself.
+1. **Explore.** For a question about one module, read it yourself. For a subsystem across several files or crates, split the question into two to four angles and spawn one read-only Explore subagent per angle in a single message. Each returns the components with file paths, the flow step by step, where the slice meets the rest, what surprised it, and what it could not trace. Reconcile contradictions by reading the code yourself.
 2. **For a "why" question, read the history**: `git log -L` or `git blame` on the lines, `gh pr view` on the pull requests that introduced them, linked issues, the context's ADRs and `GLOSSARY.md`. Keep what the sources say apart from what you infer from them, and say which is which.
 3. **Write the answer** in these sections, dropping any that do not apply:
    - **Overview**: what it is and why it exists, in one or two paragraphs.
-   - **Key concepts**: the types and services needed to follow the rest, in the glossary's words.
+   - **Key concepts**: the types and modules needed to follow the rest, in the glossary's words.
    - **How it works**: the flow from trigger to result, with `file:line` references and a mermaid diagram when components talk to each other.
    - **Where things live**: the files someone would open first.
    - **Gotchas**: what is easy to get wrong.

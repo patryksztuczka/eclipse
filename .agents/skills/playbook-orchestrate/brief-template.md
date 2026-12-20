@@ -16,10 +16,10 @@ Decided already: <the shape, contract and data shape you must build to. Raise a 
 report instead of departing from it>.
 You own: <paths you may write>. Write nothing else; what you need elsewhere goes in your report.
 Checkout: <this worktree on branch X | your own worktree from origin/master | branch X>.
-Done when: <the check that proves it: a test, a verify-web or verify-mobile run, a number with its command>.
-Checks: `pnpm check:changed`, then `pnpm verify`<; `pnpm test:integration` for SQL, migrations, auth or an endpoint>.
-Machine: <what else runs here now, and whether you may run the dev stack, a simulator or a measurement>.
-Do not: start subagents; watch the pull request; deploy; <anything specific>.
+Done when: <the check that proves it: a test, `cargo xtask snap` pictures you looked at, a read back from a real keyboard, a number with its command>.
+Checks: `cargo test -p <crate>` while you work, then `cargo xtask verify`<; `cargo xtask snap` and a look at the pictures for a UI change>.
+Machine: <what else runs here now, and whether you may build, run a measurement or talk to the connected keyboard>.
+Do not: start subagents; watch the pull request; write to the keyboard beyond the goal; <anything specific>.
 
 Report back:
 

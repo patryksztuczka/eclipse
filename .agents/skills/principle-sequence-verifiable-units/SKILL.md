@@ -1,6 +1,6 @@
 ---
 name: principle-sequence-verifiable-units
-description: Apply to multi-step work (a migration, a sweep, a run of similar edits) and to how you order commits and pull requests. Split the work into small units that each end in a state you can check, check each before the next, and order delivery so the sequence proves itself.
+description: Apply to multi-step work (a new record layout, a sweep, a run of similar edits) and to how you order commits and pull requests. Split the work into small units that each end in a state you can check, check each before the next, and order delivery so the sequence proves itself.
 disable-model-invocation: true
 ---
 
@@ -10,7 +10,7 @@ A break caught in the unit that caused it is cheap to find. A break caught after
 
 ## While working
 
-Each unit is known-good state, one change, the check, then the next unit. The check is the narrowest one that covers the change: `pnpm check:changed`, one test file, one request against the dev stack. Start from a clean `master` so every check measures against the real baseline. Run `pnpm verify` once at the end, as AGENTS.md says.
+Each unit is known-good state, one change, the check, then the next unit. The check is the narrowest one that covers the change: `cargo test -p <crate>`, one test, one `cargo xtask snap` picture, one read from the keyboard. Start from a clean `master` so every check measures against the real baseline. Run `cargo xtask verify` once at the end, as AGENTS.md says.
 
 When the units are many and alike, write the script that does them, and still run the check after each.
 
@@ -20,7 +20,7 @@ Order commits so a reviewer can replay the argument:
 
 - the failing test, then the fix;
 - the removal, then the reshape (the `principle-subtract-before-you-add` skill);
-- the scaffold, such as a schema, a port or a migration, then the feature on it;
-- a dependency change, or a migration that drops or rewrites data, in its own commit (AGENTS.md).
+- the scaffold, such as a `Request` variant or a record type with its fixture test, then the feature on it;
+- a dependency change or a move of the pinned Rune revision in its own commit (AGENTS.md).
 
 Each commit builds and passes on its own. Commit rules are in the `babysit-git` skill.

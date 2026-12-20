@@ -10,7 +10,7 @@ Remove before you build. The smallest change that solves the problem beats a lar
 
 ## Order
 
-1. Delete what the change makes dead or what is already dead: unused exports (`pnpm check:knip` lists them), stubs, a validator that checks what the edge already decoded, an option nobody passes.
+1. Delete what the change makes dead or what is already dead: unused items (clippy's dead-code warnings list them, and `cargo xtask verify` denies them), `pub` that nothing outside the crate uses, stubs, a validator that checks what the edge already decoded, an option nobody passes.
 2. Then build on the simpler base.
 
 A diff that first subtracts and then adds is easier to review, and the addition is often smaller than planned.

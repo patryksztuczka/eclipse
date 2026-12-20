@@ -1,12 +1,12 @@
 ---
 name: principle-make-operations-idempotent
-description: Apply when writing anything that mutates state and can be retried, re-run or interrupted, such as a migration, a CLI command, a job, a mail send, a webhook handler or a deploy step. It must reach the same end state no matter how often it runs or where the last run stopped.
+description: Apply when writing anything that mutates state and can be retried, re-run or interrupted, such as a write to the keyboard, a Profile switch, a preset, a settings change or an `xtask` step. It must reach the same end state no matter how often it runs or where the last run stopped.
 disable-model-invocation: true
 ---
 
 # Make operations idempotent
 
-Requests get retried, containers get restarted, a deploy stops halfway, a person runs the command twice. If what a half-finished run left behind changes what the next run does, every restart is a debugging session.
+Requests get retried, the cable comes out halfway through a write, the app restarts, a person clicks twice. If what a half-finished run left behind changes what the next run does, every restart is a debugging session.
 
 ## The idea
 
@@ -14,13 +14,12 @@ Derive each step from the state that exists, not from what the previous run mean
 
 ## In this repo
 
-- A job claims `<job>/<period>` before it works (`jobs.idempotency`).
-- A write the client may retry carries a key the server recognises, or is an upsert on a natural key, so a double submit does not create two rows.
-- Send mail after the state change it reports is committed, keyed so a retry does not send it twice.
-- The migrator records each migration it applied. Write a data migration so it is safe on a database where it already ran partly.
-- A CLI or deploy step checks what exists before it creates anything.
+- A keymap or lighting write sends the whole record, then reads it back, and the panel shows what the keyboard stored (Keyboard ADR 0001). Sending it twice leaves the same record.
+- Auto switch reads the active Profile and sends a select only when it differs from the Profile for this computer's Role.
+- A preset states the Action each Slot should hold, as the Mac layout in `presets.rs` does, never "swap what is there", so applying it twice gives the same Keymap.
+- `cargo xtask setup` overwrites the hooks it installs instead of appending to them.
 
-Anything a run leaves behind, such as a claim, a half-written row or a temporary object, must be recognisable as stale by the next run, wherever the previous run stopped.
+Anything a run leaves behind, such as a half-written Keymap or a stale `State`, must be recognisable by the next run, wherever the previous run stopped. Read the keyboard again instead of trusting what the app meant to write.
 
 ## Three questions
 

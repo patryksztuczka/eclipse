@@ -2,7 +2,7 @@
 
 Source: [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan, MIT. Its license is reproduced below.
 
-These skills started from pstack and were rewritten for this repository: Effect v4, the commands in `AGENTS.md`, and T3 Code's `delegate_task` in place of Cursor's model routing. They no longer match upstream line for line.
+These skills started from pstack and were rewritten for boberstack, the TypeScript and Effect v4 template this repository came from, with T3 Code's `delegate_task` in place of Cursor's model routing. They were then rewritten again for this Rust workspace and the commands in `AGENTS.md`. They no longer match upstream line for line.
 
 - `architect` and `architect/references/design-red-flags.md`
 - `benchmark-checklist`

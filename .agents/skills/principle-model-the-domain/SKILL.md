@@ -10,15 +10,15 @@ A structure that matches the domain makes invalid states impossible to write and
 
 ## Reach for
 
-- A `Schema.TaggedUnion` with `match` (`schema.unions`) instead of a record with optional fields that are "set together", or two booleans that must agree.
-- A branded `Schema.Class` record (`schema.records`) instead of loose parameters passed around in the same group.
-- A state machine when a lifecycle has real transitions. The starter has none; add one when a lifecycle appears.
+- An `enum` with data in its variants and an exhaustive `match` (like `Action`) instead of a struct with `Option` fields that are "set together", or two booleans that must agree.
+- A newtype that holds only valid values (like `Profile`) or a struct instead of loose parameters passed around in the same group.
+- A state machine when a lifecycle has real transitions, as `Link` and `Saving` in `model.rs` do for the connection and a write.
 - One module that owns one piece of domain knowledge, named in the glossary, instead of modules split by step (load, validate, save) that repeat the same rules.
 - A lookup table or a map instead of an `if` chain spread across files.
 
 ## Signs you skipped it
 
-- A new feature adds one more branch to an existing `if` or `switch`.
+- A new feature adds one more branch to an existing `if` chain or `match` on a raw value.
 - A second boolean has to stay in sync with the first.
 - Two files make the same assumption about a shape.
 - A name in code does not match the context's `GLOSSARY.md`.

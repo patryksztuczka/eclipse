@@ -13,17 +13,16 @@ Open a todo list with the six steps.
 
 Reproduce on the surface where the bug shows:
 
-- the web app: the `verify-web` skill (`pnpm dev`, `pnpm dev:doctor`, then drive the browser);
-- the mobile app: the `verify-mobile` skill (`pnpm dev:mobile`, then drive the simulator with agent-device);
-- the api: a request to the URL in `.dev/state.json`;
-- the CLI: `pnpm cli <command>`;
-- SQL or a store: an integration test on Postgres (`pnpm test:integration`).
+- the panel: `cargo run -p onionite` with the keyboard plugged in, then use it;
+- a screen that shows the bug without a keyboard: `cargo xtask snap` and a look at `target/snaps/<scene>.png`, or `cargo run -p onionite -- --tree --scene <scene>`;
+- what the keyboard stores: `cargo run -p onionite-hid --example read`, which only reads;
+- decoding or encoding: a test in `crates/onionite-protocol/tests/` against the fixture replies, or against a backup file from the keyboard that shows the bug.
 
-Ask the user to reproduce only after you drove the surface as far as it goes, and say exactly what you could not reach. If it does not fire, tighten the conditions, synthesise the trigger or add logging until it does. No repro, no fix.
+Ask the user to reproduce only after you drove the surface as far as it goes, and say exactly what you could not reach. If it does not fire, tighten the conditions, synthesise the trigger or print the Reply bytes until it does. No repro, no fix.
 
 ## 2. Find the cause by elimination
 
-List the candidate causes. Seed the list from the code (spawn read-only Explore subagents for a cause that could sit in several modules) and from history (`git log -L`, `git blame`, `gh pr view` on the commits that last touched the path, the context's ADRs). Then, each round, run the check that rules out the most candidates at once and read the result. When the program's state is unclear, add a log field or read the row; do not guess.
+List the candidate causes. Seed the list from the code (spawn read-only Explore subagents for a cause that could sit in several modules) and from history (`git log -L`, `git blame`, `gh pr view` on the commits that last touched the path, the context's ADRs). Then, each round, run the check that rules out the most candidates at once and read the result. When the program's state is unclear, print the Reply bytes or the decoded value; do not guess.
 
 Confirm the surviving mechanism with evidence before you plan the fix. Follow the `principle-fix-root-causes` skill. After two failed fixes on one assumption, use the `principle-attack-the-premise` skill.
 
@@ -39,9 +38,9 @@ The original repro now passes, on the same surface it failed on. A unit test pro
 
 When the bug has a cheap local test path, the failing test lands in a commit before the fix (the `principle-sequence-verifiable-units` skill). When the only test would be slow, flaky or mostly mocks, skip it and keep the repro command instead (the `principle-test-behavior-not-implementation` skill).
 
-## 6. Open the pull request
+## 6. Land it
 
-The `file-pr` skill.
+Commit to `master` with the `babysit-git` skill. Open a pull request with the `file-pr` skill only when the owner asks for one.
 
 ## When you are a delegate
 

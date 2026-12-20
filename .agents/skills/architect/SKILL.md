@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Settle the shape of new code before writing it. Write the caller's usage, sketch at least two structurally different designs (types, contracts, service and store signatures), screen them against design red flags, pick one, then implement against it. Use for /architect, "architect this", "design this", a new feature that adds an endpoint, a service or a table, or any change that crosses a module boundary.
+description: Settle the shape of new code before writing it. Write the caller's usage, sketch at least two structurally different designs (types, Requests and records, the worker's commands, the model's methods), screen them against design red flags, pick one, then implement against it. Use for /architect, "architect this", "design this", a new feature that adds a command to the keyboard, a record layout or a screen, or any change that crosses a module boundary.
 ---
 
 # Architect
@@ -17,7 +17,7 @@ Know every part of the system the new code touches before you design anything. N
 
 - Read `CONTEXT-MAP.md`, the context's `GLOSSARY.md` and its ADRs. They are the reasons behind the current shape, so treat them as constraints, not suggestions.
 - For a change inside one module, read the module yourself.
-- For a change across several modules or apps, spawn two to four read-only Explore subagents in one message, one slice each (for example: the domain contract, the service and store, the web feature). Each returns the components with file paths, the flow step by step, the edges where the slice meets the rest, the non-obvious parts, and the questions it could not answer.
+- For a change across several modules or crates, spawn two to four read-only Explore subagents in one message, one slice each (for example: the wire format in `onionite-protocol`, the worker in `device.rs`, the model and the view). Each returns the components with file paths, the flow step by step, the edges where the slice meets the rest, the non-obvious parts, and the questions it could not answer.
 
 Write the grounding down in a few lines: what exists, what must not break, which names the glossary already uses.
 
@@ -27,7 +27,7 @@ Produce at least two candidates that differ in shape, not in detail: a different
 
 Run the candidates in parallel. In T3 Code, start one with `delegate_task` on another provider when `orchestrator_capabilities` lists one, the same way the `code-review` skill starts its adversary; start the other as a subagent. Outside T3, use two subagents. Give each the task, the grounding and this brief:
 
-> Produce one candidate design. Write the caller's usage first: two or three real call sites (the handler, the web query hook, a test). Derive the types from that usage, and when they disagree, change the types. Then sketch, in files under `.scratch/architect/<candidate>/`: the records, ids and errors for `packages/domain`, a `defineContract` per operation, the service as `Context.Service<Self, Api>` with its methods, the store port, and the migration as SQL. Leave bodies unimplemented. Get the data structures right first and trace each main access pattern through them. Keep the public surface small and the decisions behind it. Validate at the edge and trust types inside. Say what happens if each write runs twice. Do not hedge toward a safe middle; the differences between candidates are the point. Return the usage, the sketch files and a half-page rationale.
+> Produce one candidate design. Write the caller's usage first: two or three real call sites (the worker in `device.rs`, a method in `model.rs`, a test against the fixture replies). Derive the types from that usage, and when they disagree, change the types. Then sketch, in files under `.scratch/architect/<candidate>/`: the `Request` variants, records, Actions and errors for `onionite-protocol`, the `Command` the worker runs and the Reply it hands back, the `State` fields and the `model.rs` methods that change them, and any setting kept with `rune::prefs`. Leave bodies unimplemented. Get the data structures right first and trace each main access pattern through them. Keep the public surface small and the decisions behind it. Validate at the edge and trust types inside. Say what happens if each write to the keyboard runs twice, or the keyboard is unplugged halfway. Do not hedge toward a safe middle; the differences between candidates are the point. Return the usage, the sketch files and a half-page rationale.
 
 When your own brief says to start no subagents, write both candidates yourself, one after the other, before you compare them.
 
@@ -37,7 +37,7 @@ Screen every candidate against [references/design-red-flags.md](references/desig
 
 Choose the base by interface depth: the candidate that hides more decisions behind a smaller public surface, where a change that looks right from one file is right for the whole repo. Take the best parts of the other candidate into it. Write the synthesis in the rationale (below).
 
-Go straight on to implementing. Stop for the owner's approval only when the user asked for a checkpoint ("architect with checkpoint", "show me before you implement"). If the design needs something under "Ask first" in AGENTS.md, such as a new auth provider, ask that one question and build what does not depend on the answer. A new bounded context goes through the `domain-modeling` skill first.
+Go straight on to implementing. Stop for the owner's approval only when the user asked for a checkpoint ("architect with checkpoint", "show me before you implement"). If the design needs something under "Ask first" in AGENTS.md, such as a write to the keyboard the task did not ask for, ask that one question and build what does not depend on the answer. A new bounded context goes through the `domain-modeling` skill first.
 
 ## 4. Implement against the sketch
 
@@ -49,7 +49,7 @@ When the friction forms a pattern, throw the sketch away instead of patching it:
 
 - the same workaround in unrelated places;
 - several unrelated cases that each need a special branch;
-- types that need `as`, optional fields that are always set, or a cast to compile;
+- types that need `as`, `Option` fields that are always `Some`, or a clone to compile;
 - callers that must know the abstraction's internal rules;
 - the same deviation from the sketch appearing twice.
 
