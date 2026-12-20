@@ -1,16 +1,18 @@
-use eclipse_protocol::{KEYS, Layer, key_by_id, usage_by_id};
+use eclipse_protocol::{Action, KEYS, Layer, Layout, PerKeyColours, Rgb, key_by_id, usage_by_id};
 use rune::{El, TextStyle, el, text};
 
 use crate::labels;
 use crate::model::State;
 use crate::tester;
-use crate::theme::Palette;
+use crate::theme::{Palette, rgb};
+use crate::view::widgets::{self, BODY};
 
 pub const UNIT: f32 = 52.0;
 const GAP: f32 = 5.0;
 const WIDTH_UNITS: f32 = 18.25;
 const HEIGHT_UNITS: f32 = 6.25;
 const PAD: f32 = 16.0;
+const TINT: f32 = 0.16;
 
 const LEGEND: TextStyle = TextStyle::new(11.5, 550.0);
 const LEGEND_SMALL: TextStyle = TextStyle::new(9.5, 550.0);
@@ -161,19 +163,87 @@ pub fn sent_by(s: &State, code: &str) -> Vec<usize> {
     )
 }
 
-pub fn view(s: &State, p: Palette) -> El {
-    let held = held_slots(s);
-    let connected = s.snapshot.is_some();
+pub fn on_layout(s: &State, p: Palette, draw: impl FnOnce() -> El) -> El {
+    match s.snapshot.as_ref().and_then(|snap| snap.identity.layout()) {
+        Some(Layout::Ansi87) => draw(),
+        Some(Layout::Iso87) | None => widgets::card("no-board", p).w_full().child(
+            text("Eclipse cannot draw this keyboard's layout yet, so it shows no keys here.")
+                .key("text")
+                .font(BODY)
+                .color(p.muted)
+                .wrap(),
+        ),
+    }
+}
+
+fn frame(p: Palette, caps: impl IntoIterator<Item = El>) -> El {
     el().key("keyboard")
         .size(width(), height())
         .radius(18.0)
         .fill(p.panel)
         .border(1.0, p.line)
         .shadow(10.0, 30.0, rune::oklcha(0.0, 0.0, 0.0, 0.35))
-        .children(caps().into_iter().filter_map(|cap| {
+        .children(caps)
+}
+
+pub fn view(s: &State, p: Palette) -> El {
+    let held = held_slots(s);
+    let connected = s.snapshot.is_some();
+    frame(
+        p,
+        caps().into_iter().filter_map(|cap| {
             let key = key_by_id(cap.id)?;
             Some(keycap(s, p, cap, key.slot, held.contains(&key.slot), connected))
-        }))
+        }),
+    )
+}
+
+pub fn colours(p: Palette, colours: Option<&PerKeyColours>) -> El {
+    frame(
+        p,
+        caps().into_iter().filter_map(|cap| {
+            let key = key_by_id(cap.id)?;
+            Some(lit_cap(p, cap, colours.and_then(|c| c.colour(key.slot))))
+        }),
+    )
+}
+
+fn lit_cap(p: Palette, cap: Cap, colour: Option<Rgb>) -> El {
+    let name = physical_label(cap.id);
+    let legend = usage_by_id(cap.id).map_or_else(|| name.clone(), |u| labels::cap(Action::Key(u.code)));
+    let long = legend.chars().count() as f32 > cap.w * 4.5;
+    let w = cap.w * UNIT - GAP;
+    let lit = colour.filter(|c| *c != Rgb::new(0, 0, 0));
+    let face = el()
+        .key(cap.id)
+        .absolute(PAD + cap.x * UNIT, PAD + cap.y * UNIT)
+        .size(w, UNIT - GAP)
+        .radius(8.0)
+        .padding(7.0)
+        .label(match colour {
+            Some(c) => format!("{name}: #{:02x}{:02x}{:02x}", c.r, c.g, c.b),
+            None => name.clone(),
+        })
+        .child(
+            text(legend)
+                .key("legend")
+                .font(if long { LEGEND_SMALL } else { LEGEND })
+                .color(p.text)
+                .truncate(),
+        );
+    match lit {
+        Some(c) => face
+            .fill(p.cap.mix(rgb(c), TINT))
+            .border(1.0, p.cap_edge.mix(rgb(c), 0.5))
+            .child(
+                el().key("led")
+                    .absolute(7.0, UNIT - GAP - 9.0)
+                    .size(w - 14.0, 3.0)
+                    .radius(1.5)
+                    .fill(rgb(c)),
+            ),
+        None => face.fill(p.cap).border(1.0, p.cap_edge),
+    }
 }
 
 fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: bool) -> El {

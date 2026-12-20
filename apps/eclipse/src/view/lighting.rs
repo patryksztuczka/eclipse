@@ -1,8 +1,9 @@
 use eclipse_protocol::{Effect, Lighting, MAX_LEVEL, Rgb};
 use rune::{El, col, el, row, text};
 
-use crate::model::State;
-use crate::theme::Palette;
+use crate::model::{PerKey, State};
+use crate::theme::{Palette, rgb};
+use crate::view::keyboard;
 use crate::view::widgets::{self, BODY, SMALL};
 
 const SWATCHES: [(&str, Rgb); 9] = [
@@ -31,10 +32,6 @@ fn change(s: &mut State, f: impl Fn(&mut Lighting)) {
     s.write_settings(profile, settings.with_lighting(&lighting, debounce));
 }
 
-fn rgb(c: Rgb) -> rune::Color {
-    rune::Color::srgb_u8(c.r, c.g, c.b)
-}
-
 pub fn view(s: &State, p: Palette) -> El {
     let Some(snapshot) = &s.snapshot else {
         return col().key("lighting");
@@ -59,7 +56,11 @@ pub fn view(s: &State, p: Palette) -> El {
                         .color(p.muted),
                 ),
         )
-        .child(preview(&l, p))
+        .child(if l.effect == Effect::PER_KEY {
+            per_key(s, p)
+        } else {
+            preview(&l, p)
+        })
         .child(
             row()
                 .key("panels")
@@ -69,6 +70,50 @@ pub fn view(s: &State, p: Palette) -> El {
                 .child(effects(&l, p).grow(1.0))
                 .child(controls(&l, p).w(420.0)),
         )
+}
+
+fn per_key(s: &State, p: Palette) -> El {
+    let slot = s.colour_slot();
+    let read = slot.and_then(|slot| s.per_key.get(&(s.editing, slot)));
+    let (note, colours, why) = match (slot, read) {
+        (None, _) => (
+            "The keyboard does not say which per-key design this profile uses.".to_owned(),
+            None,
+            None,
+        ),
+        (Some(slot), Some(PerKey::Read(colours))) => (
+            format!(
+                "Per-key design {}, as stored on the keyboard. Eclipse shows it but cannot change it yet.",
+                slot.number()
+            ),
+            Some(&**colours),
+            None,
+        ),
+        (Some(slot), Some(PerKey::Failed(why))) => (
+            format!(
+                "Could not read per-key design {} from the keyboard.",
+                slot.number()
+            ),
+            None,
+            Some(why.clone()),
+        ),
+        (Some(slot), Some(PerKey::Reading) | None) => (
+            format!("Reading per-key design {} from the keyboard…", slot.number()),
+            None,
+            None,
+        ),
+    };
+    let note = text(note).key("note").font(SMALL).color(p.muted);
+    col()
+        .key("per-key")
+        .w_full()
+        .gap(10.0)
+        .items_center()
+        .child(match why {
+            Some(why) => note.help(why),
+            None => note,
+        })
+        .child(keyboard::on_layout(s, p, || keyboard::colours(p, colours)))
 }
 
 fn preview(l: &Lighting, p: Palette) -> El {

@@ -34,7 +34,7 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 | `cargo xtask bundle` | macOS: a release build packed as `target/bundle/Eclipse.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
 | `cargo run -p eclipse -- --tree target/tree.json --scene keys` | writes the accessibility tree of a scene to `target/tree.json`, for checking keys, labels and roles |
 
-The scenes are `keys`, `fn-layer`, `lighting`, `profiles`, `unchecked`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
+The scenes are `keys`, `fn-layer`, `lighting`, `per-key`, `profiles`, `unchecked`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
 
 ## Where things go
 

@@ -10,10 +10,10 @@ mod theme;
 mod tray;
 mod view;
 
-use eclipse_protocol::{Layer, MODELS, Recording, key_by_id};
+use eclipse_protocol::{ColourSlot, KEYS, Layer, MODELS, PerKeyColours, Recording, Rgb, key_by_id};
 use rune::{App, AppSpec, Key, KeyEvent, Mods, Tx};
 
-use crate::model::{Link, State, Tab};
+use crate::model::{Link, PerKey, State, Tab};
 use crate::settings::Settings;
 
 const HEADLESS_FLAGS: [&str; 10] = [
@@ -113,6 +113,55 @@ fn scene_lighting(s: &mut State) {
     s.tab = Tab::Lighting;
 }
 
+fn scene_per_key(s: &mut State) {
+    connected(s);
+    s.tab = Tab::Lighting;
+    let profile = s.editing;
+    let slot = ColourSlot::ALL[1];
+    if let Some(snapshot) = s.snapshot.as_mut() {
+        let settings = snapshot.profile(profile).settings.with_per_key(slot);
+        snapshot.profile_mut(profile).settings = settings;
+    }
+    s.per_key
+        .insert((profile, slot), PerKey::Read(Box::new(movement_keys_lit())));
+}
+
+fn movement_keys_lit() -> PerKeyColours {
+    let mut colours = PerKeyColours::default();
+    let groups: [(&[&str], Rgb); 4] = [
+        (
+            &[
+                "KeyW",
+                "KeyA",
+                "KeyS",
+                "KeyD",
+                "ArrowUp",
+                "ArrowLeft",
+                "ArrowDown",
+                "ArrowRight",
+            ],
+            Rgb::new(255, 96, 0),
+        ),
+        (
+            &[
+                "F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12",
+            ],
+            Rgb::new(0, 200, 255),
+        ),
+        (&["Escape"], Rgb::new(255, 0, 40)),
+        (&["PrintScreen", "ScrollLock", "Pause"], Rgb::new(0, 0, 0)),
+    ];
+    for key in KEYS {
+        colours.set(key.slot, Rgb::new(110, 40, 255));
+    }
+    for (ids, colour) in groups {
+        for key in ids.iter().filter_map(|id| key_by_id(id)) {
+            colours.set(key.slot, colour);
+        }
+    }
+    colours
+}
+
 fn scene_profiles(s: &mut State) {
     connected(s);
     s.tab = Tab::Profiles;
@@ -130,10 +179,11 @@ fn scene_unavailable(s: &mut State) {
 
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 7] = [
+const SCENES: [Scene; 8] = [
     ("keys", scene_keys),
     ("fn-layer", scene_fn_layer),
     ("lighting", scene_lighting),
+    ("per-key", scene_per_key),
     ("profiles", scene_profiles),
     ("unchecked", scene_unchecked),
     ("searching", scene_searching),

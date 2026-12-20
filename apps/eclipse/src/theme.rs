@@ -1,3 +1,4 @@
+use eclipse_protocol::Rgb;
 use rune::{Color, oklch, oklcha};
 
 #[derive(Debug, Clone, Copy)]
@@ -41,4 +42,8 @@ pub fn palette() -> Palette {
         bad: oklch(0.7, 0.18, 25.0),
         glow: oklch(0.82, 0.15, 80.0),
     }
+}
+
+pub fn rgb(c: Rgb) -> Color {
+    Color::srgb_u8(c.r, c.g, c.b)
 }

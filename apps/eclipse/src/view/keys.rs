@@ -1,4 +1,4 @@
-use eclipse_protocol::{Action, Layer, Layout, key_in_slot};
+use eclipse_protocol::{Action, Layer, key_in_slot};
 use rune::{El, col, el, row, text};
 
 use crate::labels;
@@ -24,7 +24,7 @@ pub fn view(s: &State, p: Palette) -> El {
                 .key("board-row")
                 .w_full()
                 .justify_center()
-                .child(board(s, p)),
+                .child(keyboard::on_layout(s, p, || keyboard::view(s, p))),
         )
         .child(
             row()
@@ -35,19 +35,6 @@ pub fn view(s: &State, p: Palette) -> El {
                 .child(inspector(s, p).grow(1.0))
                 .child(tester(s, p).w(360.0)),
         )
-}
-
-fn board(s: &State, p: Palette) -> El {
-    match s.snapshot.as_ref().and_then(|snap| snap.identity.layout()) {
-        Some(Layout::Ansi87) => keyboard::view(s, p),
-        Some(Layout::Iso87) | None => widgets::card("no-board", p).w_full().child(
-            text("Eclipse cannot draw this keyboard's layout yet, so it shows no keys here.")
-                .key("text")
-                .font(BODY)
-                .color(p.muted)
-                .wrap(),
-        ),
-    }
 }
 
 fn toolbar(s: &State, p: Palette) -> El {
