@@ -241,7 +241,10 @@ fn main() {
         min_size: Some((1080.0, 720.0)),
         ..AppSpec::new("Eclipse", (1280.0, 860.0), init, view::view)
     };
-    let mut app = App::new(spec).keep_running().on_focus(focus_the_tester);
+    let mut app = App::new(spec)
+        .titlebar(rune::Titlebar::new(view::HEADER_HEIGHT))
+        .keep_running()
+        .on_focus(focus_the_tester);
     let background = std::env::args().any(|a| a == "--background");
     if background {
         app = app.windowless();

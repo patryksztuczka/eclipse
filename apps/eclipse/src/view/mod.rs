@@ -16,6 +16,7 @@ use widgets::{BODY, LABEL, NAME, SMALL, TAB, TITLE, WORDMARK};
 const COLUMN: f32 = 835.0;
 const MARGIN: f32 = 40.0;
 const HAZE_HEIGHT: f32 = 380.0;
+pub const HEADER_HEIGHT: f32 = 64.0;
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     cx.keyboard_focus_only();
@@ -42,12 +43,16 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .child(col().key("main").grow(1.0).min_w(0.0).h_full().child(page(
-                    s,
-                    p,
-                    column,
-                    cx.titlebar_inset(),
-                )))
+                .child(
+                    col()
+                        .key("main")
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .h_full()
+                        .child(haze())
+                        .child(page(s, p, column))
+                        .child(header(s, p, cx.titlebar_inset())),
+                )
                 .child(
                     row()
                         .key("drawer")
@@ -70,7 +75,7 @@ fn haze() -> El {
         .radial_gradient([0.5, 60.0 / HAZE_HEIGHT], [400.0, 320.0], theme::haze())
 }
 
-fn page(s: &State, p: Palette, column: f32, traffic_lights: f32) -> El {
+fn page(s: &State, p: Palette, column: f32) -> El {
     col()
         .key("page")
         .w_full()
@@ -82,9 +87,8 @@ fn page(s: &State, p: Palette, column: f32, traffic_lights: f32) -> El {
                 .key("content")
                 .w_full()
                 .items_center()
+                .pt(HEADER_HEIGHT + 16.0)
                 .pb(48.0)
-                .child(haze())
-                .child(header(s, p, traffic_lights))
                 .child(
                     col()
                         .key("column")
@@ -111,11 +115,12 @@ fn dialog(s: &State, p: Palette) -> Option<El> {
 fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
     row()
         .key("header")
+        .absolute(0.0, 0.0)
         .w_full()
-        .pt(26.0)
-        .pb(24.0)
+        .h(HEADER_HEIGHT)
         .px(MARGIN)
-        .pl(MARGIN.max(traffic_lights + 16.0))
+        .pl(MARGIN.max(traffic_lights + 20.0))
+        .window_drag()
         .gap(40.0)
         .items_center()
         .child(

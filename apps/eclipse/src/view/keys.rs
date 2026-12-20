@@ -16,6 +16,12 @@ const SHORTCUT_HINT: &str = if cfg!(target_os = "macos") {
     "Ctrl F"
 };
 
+const SHORTCUT_KEYS: [&str; 2] = if cfg!(target_os = "macos") {
+    ["⌘", "F"]
+} else {
+    ["Ctrl", "F"]
+};
+
 pub fn view(s: &State, p: Palette, width: f32) -> El {
     let board = Board::fitting(width);
     col()
@@ -212,12 +218,21 @@ fn search_field(s: &State, p: Palette) -> El {
         .child(if s.search.text.is_empty() {
             row()
                 .key("shortcut")
-                .h(22.0)
-                .px(7.0)
+                .a11y_hidden()
+                .gap(3.0)
                 .items_center()
-                .radius(11.0)
-                .box_shadow(theme::ring(0x2a2a2aff))
-                .child(text(SHORTCUT_HINT).font(SHORTCUT).color(p.muted))
+                .children(SHORTCUT_KEYS.into_iter().enumerate().map(|(i, key)| {
+                    row()
+                        .key(format!("kbd-{i}"))
+                        .h(20.0)
+                        .min_w(20.0)
+                        .px(5.0)
+                        .center()
+                        .radius(5.0)
+                        .fill(p.raised)
+                        .box_shadow(theme::ring(0x2a2a2aff))
+                        .child(text(key).font(SHORTCUT).color(p.muted))
+                }))
         } else {
             row()
                 .key("clear")
