@@ -3,7 +3,7 @@ use std::f32::consts::{FRAC_PI_2, PI};
 use eclipse_protocol::{
     Action, ConsumerCode, KEYS, Layer, Layout, PerKeyColours, Rgb, key_by_id, usage_by_id,
 };
-use rune::{El, Icon, TextStyle, el, icon, text};
+use rune::{El, Icon, TextStyle, col, el, icon, text};
 
 use crate::labels;
 use crate::model::State;
@@ -25,6 +25,7 @@ const TINT: f32 = 0.16;
 
 const LEGEND: TextStyle = TextStyle::new(10.0, 600.0).lh(12.0);
 const LEGEND_TIGHT: TextStyle = TextStyle::new(9.0, 600.0).lh(12.0).tracking(-0.18);
+const SUBLEGEND: TextStyle = TextStyle::new(7.5, 500.0).lh(9.0);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Board {
@@ -318,7 +319,7 @@ enum Glow {
 
 enum Legend {
     Text(String),
-    Glyph(&'static Icon),
+    Glyph(&'static Icon, String),
 }
 
 fn glyph(action: Action, role: Role) -> Option<&'static Icon> {
@@ -368,7 +369,20 @@ fn wall(w: f32, h: f32, light: bool, glow: Glow, legend: Legend, tight: bool) ->
                 .key("legend")
                 .font(if tight { LEGEND_TIGHT } else { LEGEND })
                 .color(look.legend),
-            Legend::Glyph(glyph) => icon(glyph, 13.0).key("legend").color(look.legend),
+            Legend::Glyph(glyph, sub) => col()
+                .key("legend")
+                .w_full()
+                .h_full()
+                .pb(3.0)
+                .items_center()
+                .child(icon(glyph, 13.0).color(look.legend))
+                .child(el().key("gap").grow(1.0))
+                .child(
+                    text(sub)
+                        .key("sublegend")
+                        .font(SUBLEGEND)
+                        .color(look.legend.alpha(0.55)),
+                ),
         });
     let corona = match glow {
         Glow::None => Vec::new(),
@@ -414,7 +428,7 @@ fn keycap(s: &State, board: Board, cap: Cap, slot: usize, held: bool, connected:
     let (w, h) = board.size(cap);
     let tight = tight(board, cap, &legend);
     let legend = match action.and_then(|a| glyph(a, role)) {
-        Some(glyph) => Legend::Glyph(glyph),
+        Some(glyph) => Legend::Glyph(glyph, physical_label(cap.id)),
         None => Legend::Text(legend),
     };
     wall(w, h, light, glow, legend, tight)
