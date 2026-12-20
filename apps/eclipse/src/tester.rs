@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use eclipse_protocol::{Action, KEYS, Keymap, key_by_id, usage_by_id};
 use rune::{Mods, PhysicalInput, PhysicalKeyCode, Tx};
 
-use crate::model::State;
+use crate::model::{State, Tab};
 
 const KEEP: usize = 14;
 
@@ -116,9 +116,9 @@ fn mods_label(mods: Mods) -> String {
     parts.join(if mac { "" } else { "+" })
 }
 
-pub fn on_input(s: &mut State, input: &PhysicalInput, _: &mut Tx) -> bool {
+pub fn on_input(s: &mut State, input: &PhysicalInput, tx: &mut Tx) -> bool {
     match input {
-        PhysicalInput::Key { .. } if s.dialog.is_some() => false,
+        PhysicalInput::Key { .. } if !hears_keys(s, tx.text_focused()) => false,
         PhysicalInput::Key {
             key,
             mods,
@@ -138,6 +138,10 @@ pub fn on_input(s: &mut State, input: &PhysicalInput, _: &mut Tx) -> bool {
             false
         }
     }
+}
+
+fn hears_keys(s: &State, typing: bool) -> bool {
+    s.live_test && s.tab == Tab::Keys && s.dialog.is_none() && !typing
 }
 
 #[cfg(test)]
@@ -203,5 +207,16 @@ mod tests {
         let mut tester = Tester::default();
         tester.record("Enter".into(), Some("\r".into()), Mods::NONE, true, false);
         assert_eq!(tester.strokes[0].text, None);
+    }
+
+    #[test]
+    fn keys_reach_the_tester_only_while_the_drawer_is_open_and_no_field_takes_typing() {
+        let mut s = State::new(crate::settings::Settings::memory());
+        assert!(!hears_keys(&s, false));
+        s.open_live_test();
+        assert!(hears_keys(&s, false));
+        assert!(!hears_keys(&s, true));
+        s.close_live_test();
+        assert!(!hears_keys(&s, false));
     }
 }

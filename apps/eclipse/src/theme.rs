@@ -1,5 +1,5 @@
 use eclipse_protocol::Rgb;
-use rune::{Color, oklch, oklcha};
+use rune::{Color, Shadow, oklch};
 
 #[derive(Debug, Clone, Copy)]
 pub struct Palette {
@@ -7,45 +7,280 @@ pub struct Palette {
     pub panel: Color,
     pub raised: Color,
     pub line: Color,
+    pub rule: Color,
     pub cap: Color,
-    pub cap_hover: Color,
     pub cap_edge: Color,
     pub text: Color,
+    pub soft: Color,
     pub muted: Color,
     pub faint: Color,
+    pub ink: Color,
     pub accent: Color,
-    pub accent_soft: Color,
-    pub accent_text: Color,
-    pub good: Color,
     pub warn: Color,
     pub bad: Color,
-    pub glow: Color,
     pub scrim: Color,
 }
 
 pub fn palette() -> Palette {
     Palette {
-        bg: oklch(0.165, 0.012, 285.0),
-        panel: oklch(0.205, 0.014, 285.0),
-        raised: oklch(0.245, 0.016, 285.0),
-        line: oklch(0.305, 0.016, 285.0),
-        cap: oklch(0.265, 0.012, 285.0),
-        cap_hover: oklch(0.31, 0.016, 285.0),
-        cap_edge: oklch(0.36, 0.014, 285.0),
-        text: oklch(0.95, 0.008, 285.0),
-        muted: oklch(0.72, 0.014, 285.0),
-        faint: oklch(0.52, 0.014, 285.0),
-        accent: oklch(0.72, 0.16, 305.0),
-        accent_soft: oklcha(0.72, 0.16, 305.0, 0.18),
-        accent_text: oklch(0.86, 0.09, 305.0),
-        good: oklch(0.78, 0.15, 155.0),
-        warn: oklch(0.82, 0.14, 80.0),
-        bad: oklch(0.7, 0.18, 25.0),
-        glow: oklch(0.82, 0.15, 80.0),
-        scrim: oklcha(0.08, 0.01, 285.0, 0.62),
+        bg: Color::srgb(0x000000),
+        panel: Color::srgb(0x0e0e0e),
+        raised: Color::srgb(0x161616),
+        line: Color::srgb(0x2a2a2a),
+        rule: Color::srgb(0x1c1c1c),
+        cap: Color::srgb(0x1e1e1e),
+        cap_edge: Color::srgb(0x3a3a3a),
+        text: Color::srgb(0xf6f6f3),
+        soft: Color::srgb(0xd6d6d3),
+        muted: Color::srgb(0x8c8c8c),
+        faint: Color::srgb(0x5c5c5c),
+        ink: Color::srgb(0x111111),
+        accent: Color::srgb(0xfff8ee),
+        warn: oklch(0.84, 0.13, 80.0),
+        bad: oklch(0.72, 0.17, 25.0),
+        scrim: Color::srgba(0x000000b3),
     }
 }
 
 pub fn rgb(c: Rgb) -> Color {
     Color::srgb_u8(c.r, c.g, c.b)
+}
+
+fn shadow(x: f32, y: f32, blur: f32, spread: f32, rgba: u32) -> Shadow {
+    Shadow {
+        x,
+        y,
+        blur,
+        spread,
+        color: Color::srgba(rgba),
+        inset: false,
+    }
+}
+
+fn inset(x: f32, y: f32, blur: f32, spread: f32, rgba: u32) -> Shadow {
+    Shadow {
+        inset: true,
+        ..shadow(x, y, blur, spread, rgba)
+    }
+}
+
+pub fn pill() -> [Shadow; 2] {
+    [
+        inset(0.0, 1.0, 0.0, 0.0, 0xffffff14),
+        inset(0.0, 0.0, 0.0, 1.0, 0xffffff12),
+    ]
+}
+
+pub struct Lit {
+    pub stops: [(f32, Color); 3],
+    pub shadows: [Shadow; 2],
+}
+
+pub fn lit_pill() -> Lit {
+    Lit {
+        stops: [
+            (0.0, Color::srgb(0xffffff)),
+            (0.45, Color::srgb(0xf6f6f3)),
+            (1.0, Color::srgb(0xdadad6)),
+        ],
+        shadows: [
+            inset(0.0, 1.0, 0.0, 0.0, 0xffffffe6),
+            shadow(0.0, 0.0, 16.0, 1.0, 0xfff4e240),
+        ],
+    }
+}
+
+pub fn ring(rgba: u32) -> Shadow {
+    inset(0.0, 0.0, 0.0, 1.0, rgba)
+}
+
+pub fn lit_dot() -> [Shadow; 2] {
+    [
+        shadow(0.0, 0.0, 0.0, 4.0, 0xfff8ee1f),
+        shadow(0.0, 0.0, 10.0, 2.0, 0xfff4e266),
+    ]
+}
+
+pub fn haze() -> [(f32, Color); 3] {
+    [
+        (0.0, Color::srgba(0xfff4e21f)),
+        (0.35, Color::srgba(0xfff4e20a)),
+        (0.7, Color::srgba(0xfff4e200)),
+    ]
+}
+
+pub struct Field {
+    pub fill: Color,
+    pub shadows: Vec<Shadow>,
+}
+
+pub fn search_field(focused: bool) -> Field {
+    if focused {
+        Field {
+            fill: Color::srgb(0x0e0e0e),
+            shadows: vec![
+                ring(0x8c8c8cff),
+                shadow(0.0, 0.0, 0.0, 4.0, 0xffffff0d),
+                shadow(0.0, 0.0, 18.0, 0.0, 0xfff4e214),
+            ],
+        }
+    } else {
+        Field {
+            fill: Color::srgb(0x0a0a0a),
+            shadows: vec![ring(0x2a2a2aff), inset(0.0, 1.0, 2.0, 0.0, 0x00000099)],
+        }
+    }
+}
+
+pub fn clear_button() -> Color {
+    Color::srgba(0xffffff14)
+}
+
+pub fn control_ink() -> Color {
+    Color::srgb(0xc8c8c4)
+}
+
+pub struct Case {
+    pub fill: Color,
+    pub stops: [(f32, Color); 3],
+    pub shadows: [Shadow; 4],
+}
+
+pub fn case() -> Case {
+    Case {
+        fill: Color::srgb(0x0a0a0a),
+        stops: [
+            (0.0, Color::srgb(0x1e1e1e)),
+            (0.4, Color::srgb(0x111111)),
+            (1.0, Color::srgb(0x0a0a0a)),
+        ],
+        shadows: [
+            inset(0.0, 1.0, 0.0, 0.0, 0xffffff47),
+            ring(0xffffff0d),
+            shadow(0.0, -12.0, 40.0, 0.0, 0xffffff0d),
+            shadow(0.0, 30.0, 60.0, 0.0, 0x000000e6),
+        ],
+    }
+}
+
+pub struct CapLook {
+    pub fill: Color,
+    pub wall: [(f32, Color); 4],
+    pub sides: [(f32, Color); 4],
+    pub wall_shadows: [Shadow; 5],
+    pub face: [Color; 2],
+    pub sheen: Color,
+    pub face_shadows: [Shadow; 4],
+    pub legend: Color,
+}
+
+pub fn cap_look(light: bool) -> CapLook {
+    if light {
+        CapLook {
+            fill: Color::srgb(0xb4b4b0),
+            wall: [
+                (0.0, Color::srgb(0xf4f4f1)),
+                (0.3, Color::srgb(0xd2d2ce)),
+                (0.7, Color::srgb(0xb4b4b0)),
+                (1.0, Color::srgb(0xc6c6c2)),
+            ],
+            sides: [
+                (0.0, Color::srgba(0x00000029)),
+                (0.14, Color::srgba(0x00000000)),
+                (0.86, Color::srgba(0x00000000)),
+                (1.0, Color::srgba(0x00000038)),
+            ],
+            wall_shadows: [
+                inset(0.0, 1.0, 0.0, 0.0, 0xffffffe6),
+                inset(0.0, -1.0, 0.0, 0.0, 0xffffff59),
+                shadow(0.0, 1.0, 1.0, 0.0, 0x00000099),
+                shadow(0.0, 4.0, 4.0, 0.0, 0x00000073),
+                shadow(0.0, 10.0, 18.0, 0.0, 0x00000066),
+            ],
+            face: [Color::srgb(0xdcdcd8), Color::srgb(0xf7f7f4)],
+            sheen: Color::srgba(0xffffffe6),
+            face_shadows: [
+                inset(0.0, 2.0, 3.0, 0.0, 0x00000029),
+                inset(0.0, -1.0, 0.0, 0.0, 0xfffffff2),
+                shadow(0.0, -1.0, 0.0, 0.0, 0xffffffb3),
+                shadow(0.0, 1.0, 1.0, 0.0, 0x0000001f),
+            ],
+            legend: Color::srgb(0x1a1a1a),
+        }
+    } else {
+        CapLook {
+            fill: Color::srgb(0x141414),
+            wall: [
+                (0.0, Color::srgb(0x3a3a3a)),
+                (0.3, Color::srgb(0x222222)),
+                (0.7, Color::srgb(0x141414)),
+                (1.0, Color::srgb(0x1a1a1a)),
+            ],
+            sides: [
+                (0.0, Color::srgba(0x00000073)),
+                (0.14, Color::srgba(0x00000000)),
+                (0.86, Color::srgba(0x00000000)),
+                (1.0, Color::srgba(0x0000008c)),
+            ],
+            wall_shadows: [
+                inset(0.0, 1.0, 0.0, 0.0, 0xffffff29),
+                inset(0.0, -1.0, 0.0, 0.0, 0xffffff0d),
+                shadow(0.0, 1.0, 1.0, 0.0, 0x000000e6),
+                shadow(0.0, 4.0, 4.0, 0.0, 0x00000099),
+                shadow(0.0, 10.0, 18.0, 0.0, 0x0000008c),
+            ],
+            face: [Color::srgb(0x1a1a1a), Color::srgb(0x2a2a2a)],
+            sheen: Color::srgba(0xffffff0d),
+            face_shadows: [
+                inset(0.0, 2.0, 3.0, 0.0, 0x0000008c),
+                inset(0.0, -1.0, 0.0, 0.0, 0xffffff12),
+                shadow(0.0, -1.0, 0.0, 0.0, 0xffffff1a),
+                shadow(0.0, 1.0, 1.0, 0.0, 0x00000059),
+            ],
+            legend: Color::srgb(0xe6e6e3),
+        }
+    }
+}
+
+pub fn selected_corona() -> [Shadow; 4] {
+    [
+        shadow(0.0, 0.0, 60.0, 16.0, 0xfff0dc40),
+        shadow(0.0, 0.0, 18.0, 5.0, 0xfff4e299),
+        shadow(0.0, 0.0, 0.0, 3.5, 0xfff8eeff),
+        shadow(0.0, 0.0, 0.0, 2.0, 0x050505ff),
+    ]
+}
+
+pub fn held_corona() -> [Shadow; 2] {
+    [
+        shadow(0.0, 0.0, 0.0, 1.0, 0xfff8ee8c),
+        shadow(0.0, 0.0, 18.0, 3.0, 0xfff4e240),
+    ]
+}
+
+pub struct Sheet {
+    pub stops: [(f32, Color); 2],
+    pub shadows: Vec<Shadow>,
+}
+
+pub fn drawer() -> Sheet {
+    Sheet {
+        stops: [(0.0, Color::srgb(0x111111)), (1.0, Color::srgb(0x0a0a0a))],
+        shadows: vec![
+            inset(1.0, 0.0, 0.0, 0.0, 0xffffff17),
+            shadow(-30.0, 0.0, 60.0, 0.0, 0x000000cc),
+        ],
+    }
+}
+
+pub fn handle() -> Sheet {
+    Sheet {
+        stops: [(0.0, Color::srgb(0x161616)), (1.0, Color::srgb(0x0c0c0c))],
+        shadows: vec![
+            inset(1.0, 0.0, 0.0, 0.0, 0xffffff1f),
+            inset(0.0, 1.0, 0.0, 0.0, 0xffffff14),
+            inset(0.0, -1.0, 0.0, 0.0, 0xffffff0a),
+            shadow(-10.0, 0.0, 30.0, 0.0, 0x000000ff),
+        ],
+    }
 }

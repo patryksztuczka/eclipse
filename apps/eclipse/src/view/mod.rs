@@ -1,20 +1,33 @@
 pub mod keyboard;
 pub mod keys;
 pub mod lighting;
+pub mod live_test;
 pub mod profile;
 pub mod settings;
 pub mod widgets;
 
 use eclipse_protocol::Profile;
-use rune::{Align, Cx, El, HasPopup, PopupItem, PopupMenu, ScrollSpec, Tx, col, el, icon, row, text};
+use rune::{Align, Cx, El, HasPopup, PopupItem, PopupMenu, ScrollSpec, Spring, Tx, col, el, icon, row, text};
 
 use crate::model::{Dialog, Link, Saving, State, Tab};
-use crate::theme::{Palette, palette};
-use widgets::{BODY, HERO, SMALL, TITLE};
+use crate::theme::{self, Palette, palette};
+use widgets::{BODY, LABEL, NAME, SMALL, TAB, TITLE, WORDMARK};
+
+const COLUMN: f32 = 835.0;
+const MARGIN: f32 = 40.0;
+const HAZE_HEIGHT: f32 = 380.0;
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
     cx.keyboard_focus_only();
     let p = palette();
+    let window = cx.window_size();
+    let keys_shown = s.tab == Tab::Keys && s.snapshot.is_some();
+    let drawer = if keys_shown && s.live_test {
+        live_test::WIDTH
+    } else {
+        0.0
+    };
+    let column = (window.0 - drawer - MARGIN * 2.0).min(COLUMN);
     col()
         .key(widgets::ROOT)
         .w_full()
@@ -23,31 +36,69 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .focusable(true)
         .focus_on_press()
         .on_physical_input(crate::tester::on_input)
-        .child(header(s, p, cx.titlebar_inset()))
         .child(
-            col()
-                .key("page")
+            row()
+                .key("frame")
                 .w_full()
                 .grow(1.0)
-                .min_w(0.0)
-                .scroll(ScrollSpec { stick_bottom: false })
+                .min_h(0.0)
+                .child(col().key("main").grow(1.0).min_w(0.0).h_full().child(page(
+                    s,
+                    p,
+                    column,
+                    cx.titlebar_inset(),
+                )))
+                .child(
+                    row()
+                        .key("drawer")
+                        .h_full()
+                        .animated_width(drawer, Spring::new(0.32, 0.0))
+                        .clip_x()
+                        .children((drawer > 0.0).then(|| live_test::drawer(s, p))),
+                ),
+        )
+        .children((keys_shown && !s.live_test).then(|| live_test::handle(p, window)))
+        .children(dialog(s, p))
+}
+
+fn haze() -> El {
+    el().key("haze")
+        .absolute(0.0, 0.0)
+        .w_full()
+        .h(HAZE_HEIGHT)
+        .inert()
+        .radial_gradient([0.5, 60.0 / HAZE_HEIGHT], [400.0, 320.0], theme::haze())
+}
+
+fn page(s: &State, p: Palette, column: f32, traffic_lights: f32) -> El {
+    col()
+        .key("page")
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .scroll(ScrollSpec { stick_bottom: false })
+        .child(
+            col()
+                .key("content")
+                .w_full()
+                .items_center()
+                .pb(48.0)
+                .child(haze())
+                .child(header(s, p, traffic_lights))
                 .child(
                     col()
-                        .key("content")
-                        .w_full()
-                        .px(28.0)
-                        .py(20.0)
+                        .key("column")
+                        .w(column)
                         .gap(16.0)
                         .child(notice(s, p))
                         .children(read_only(s, p))
                         .child(match s.tab {
                             _ if s.snapshot.is_none() => waiting(s, p),
-                            Tab::Keys => keys::view(s, p),
-                            Tab::Lighting => lighting::view(s, p),
+                            Tab::Keys => keys::view(s, p, column),
+                            Tab::Lighting => lighting::view(s, p, column),
                         }),
                 ),
         )
-        .children(dialog(s, p))
 }
 
 fn dialog(s: &State, p: Palette) -> Option<El> {
@@ -61,42 +112,49 @@ fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
     row()
         .key("header")
         .w_full()
-        .h(64.0)
-        .px(28.0)
-        .pl(28.0_f32.max(traffic_lights + 16.0))
-        .gap(20.0)
+        .pt(26.0)
+        .pb(24.0)
+        .px(MARGIN)
+        .pl(MARGIN.max(traffic_lights + 16.0))
+        .gap(40.0)
         .items_center()
-        .fill(p.panel)
-        .border(1.0, p.line)
-        .child(text("Eclipse").key("brand").font(HERO).color(p.text))
-        .child(widgets::segmented(
-            "tabs",
-            [(Tab::Keys, "Keys"), (Tab::Lighting, "Lighting")]
-                .into_iter()
-                .map(|(tab, label)| {
-                    let f: Box<dyn Fn(&mut State)> = Box::new(move |s: &mut State| s.tab = tab);
-                    (label.to_owned(), s.tab == tab, f)
-                })
-                .collect(),
-            p,
-        ))
+        .child(
+            text("ECLIPSE")
+                .key("brand")
+                .label("Eclipse")
+                .font(WORDMARK)
+                .color(p.text),
+        )
+        .child(
+            widgets::tabs(
+                "tabs",
+                28.0,
+                TAB,
+                p.muted,
+                [(Tab::Keys, "Keys"), (Tab::Lighting, "Lighting")]
+                    .into_iter()
+                    .map(|(tab, label)| {
+                        let f: Box<dyn Fn(&mut State)> = Box::new(move |s: &mut State| s.tab = tab);
+                        (format!("tab-{tab:?}"), label.to_owned(), s.tab == tab, f)
+                    })
+                    .collect(),
+                p,
+            )
+            .label("Sections"),
+        )
         .child(row().key("spacer").grow(1.0))
-        .child(not_saved(s, p))
-        .child(profile_trigger(s, p))
         .child(
             row()
-                .key("settings")
-                .role("button")
-                .label("Settings")
-                .help("Settings")
-                .size(32.0, 32.0)
-                .center()
-                .radius(8.0)
-                .fill(p.raised)
-                .border(1.0, p.line)
-                .hover_fill(p.cap_hover)
-                .on_press(widgets::press(|s: &mut State| s.open_settings()))
-                .child(icon(&widgets::GEAR, 16.0).color(p.muted)),
+                .key("controls")
+                .gap(12.0)
+                .items_center()
+                .child(not_saved(s, p))
+                .child(profile_trigger(s, p))
+                .child(
+                    widgets::round("settings", "Settings", 34.0, p)
+                        .on_press(widgets::press(|s: &mut State| s.open_settings()))
+                        .child(icon(&widgets::GEAR, 15.0).color(p.muted)),
+                ),
         )
 }
 
@@ -108,20 +166,24 @@ fn profile_trigger(s: &State, p: Palette) -> El {
     }
     let live = s.active() == Some(s.editing);
     let name = s.settings.profile_name(s.editing);
-    row()
-        .key(PROFILE_MENU)
-        .role("button")
-        .label(format!("Profile: {name}"))
-        .has_popup(HasPopup::Menu)
-        .h(32.0)
-        .pl(12.0)
-        .pr(8.0)
-        .gap(8.0)
-        .items_center()
-        .radius(8.0)
-        .fill(p.raised)
-        .border(1.0, p.line)
-        .hover_fill(p.cap_hover)
+    theme::pill()
+        .into_iter()
+        .fold(
+            row()
+                .key(PROFILE_MENU)
+                .role("button")
+                .label(format!("Profile: {name}"))
+                .has_popup(HasPopup::Menu)
+                .h(34.0)
+                .pl(14.0)
+                .pr(12.0)
+                .gap(10.0)
+                .items_center()
+                .radius(17.0)
+                .fill(p.panel)
+                .hover_fill(p.raised),
+            El::box_shadow,
+        )
         .on_press(|s: &mut State, tx: &mut Tx| {
             tx.popup_menu(profile_menu(s), PROFILE_MENU, |s: &mut State, picked, tx| {
                 if let Some(picked) = picked {
@@ -130,9 +192,10 @@ fn profile_trigger(s: &State, p: Palette) -> El {
                 widgets::settle(s, tx);
             });
         })
-        .children(live.then(|| widgets::dot("live", p.good)))
-        .child(text(name).key("name").font(widgets::STRONG).color(p.text))
-        .child(icon(&widgets::CHEVRON_DOWN, 16.0).color(p.muted))
+        .children(live.then(|| widgets::lit_dot("live", p)))
+        .child(text("PROFILE").key("label").font(LABEL).color(p.muted))
+        .child(text(name).key("name").font(NAME).color(p.text))
+        .child(icon(&widgets::CHEVRON_DOWN, 14.0).color(p.muted))
 }
 
 fn profile_menu(s: &State) -> PopupMenu {

@@ -221,6 +221,8 @@ pub struct State {
     pub notice: Option<String>,
     pub per_key: BTreeMap<(Profile, ColourSlot), PerKey>,
     pub tester: Tester,
+    pub live_test: bool,
+    pub search: TextEdit,
     pub settings: Settings,
     pub worker: Option<Worker>,
     pub app: Option<AppHandle<State>>,
@@ -236,6 +238,7 @@ impl std::fmt::Debug for State {
             .field("editing", &self.editing)
             .field("layer", &self.layer)
             .field("selected", &self.selected)
+            .field("live_test", &self.live_test)
             .finish_non_exhaustive()
     }
 }
@@ -257,6 +260,8 @@ impl State {
             notice: None,
             per_key: BTreeMap::new(),
             tester: Tester::default(),
+            live_test: false,
+            search: TextEdit::new(""),
             settings,
             worker: None,
             app: None,
@@ -395,6 +400,19 @@ impl State {
             profile,
             name: Box::new(TextEdit::new(name)),
         });
+    }
+
+    pub fn open_live_test(&mut self) {
+        self.live_test = true;
+    }
+
+    pub fn close_live_test(&mut self) {
+        self.live_test = false;
+        self.tester.held.clear();
+    }
+
+    pub fn clear_search(&mut self) {
+        self.search.replace_text_recorded("");
     }
 
     pub fn open_settings(&mut self) {

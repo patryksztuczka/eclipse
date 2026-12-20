@@ -32,7 +32,7 @@ fn change(s: &mut State, f: impl Fn(&mut Lighting)) {
     s.write_settings(profile, settings.with_lighting(&lighting, debounce));
 }
 
-pub fn view(s: &State, p: Palette) -> El {
+pub fn view(s: &State, p: Palette, width: f32) -> El {
     let Some(snapshot) = &s.snapshot else {
         return col().key("lighting");
     };
@@ -56,7 +56,7 @@ pub fn view(s: &State, p: Palette) -> El {
                 ),
         )
         .child(if l.effect == Effect::PER_KEY {
-            per_key(s, p)
+            per_key(s, p, keyboard::Board::fitting(width))
         } else {
             preview(&l, p)
         })
@@ -71,7 +71,7 @@ pub fn view(s: &State, p: Palette) -> El {
         )
 }
 
-fn per_key(s: &State, p: Palette) -> El {
+fn per_key(s: &State, p: Palette, board: keyboard::Board) -> El {
     let slot = s.colour_slot();
     let read = slot.and_then(|slot| s.per_key.get(&(s.editing, slot)));
     let (note, colours, why) = match (slot, read) {
@@ -113,7 +113,7 @@ fn per_key(s: &State, p: Palette) -> El {
             None => note,
         })
         .child(keyboard::on_layout(s, p, || {
-            keyboard::colours(p, s.role_shown(), colours)
+            keyboard::colours(p, s.role_shown(), colours, board)
         }))
 }
 

@@ -14,9 +14,11 @@ So far Eclipse has been tried only on the Onionite V2. With any other model it r
 
 ## Keys
 
-Open the **Keys** tab and click a key on the picture. The panel below lists what it can do, grouped as Modifiers, Letters & symbols, Navigation, F-keys, Media, Mouse and Special; click one and the keyboard has it a moment later. If the keyboard does not keep a change, the header says **Not saved**; hover it to see why.
+Open the **Keys** tab and click a key on the picture. Below it, in large type, is what the key sends now, followed by what it can send instead, grouped as Modifiers, Letters & symbols, Navigation, F-keys, Media, Mouse and Special. Click one and the keyboard has it a moment later. If the keyboard does not keep a change, the header says **Not saved**; hover it to see why.
 
-A purple dot marks a key that differs from the factory layout. **Reset** puts the selected key back.
+To find something without going through the groups, type in **Search any key…** (⌘F, or Ctrl+F on Windows). It looks in every group at once: "up" finds ↑ Up, Page Up, Volume up and Scroll up. Click a result to give it to the key. The × clears the search.
+
+A key that differs from the factory layout is drawn as a white key. **Restore to** under the name puts the selected key back.
 
 The picture names modifiers the way the Profile's computer does: Win and Alt on a Profile marked **Windows**, ⌘ Cmd and ⌥ Opt on one marked **Mac**. A Profile with no mark uses the names of the computer Eclipse runs on.
 
@@ -62,7 +64,7 @@ When a Profile uses the **Per key** effect, the Lighting tab reads its key colou
 
 ## Live test
 
-The **Live test** box on the Keys tab lists each key you press while the window is in front: the character this computer typed, the key's name and the modifiers held. The key lights up on the picture while you hold it. Use it to check a remap or a Polish letter without opening another program.
+The **Live test** tab on the right edge of the Keys tab opens a panel that lists each key you press while the window is in front: the character this computer typed, the key that sent it, and its code. The key lights up on the picture while you hold it. Use it to check a remap or a Polish letter without opening another program. Eclipse listens only while the panel is open; close it with the arrow at its top.
 
 ## Restoring the factory layout
 

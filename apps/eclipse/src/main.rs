@@ -11,7 +11,7 @@ mod tray;
 mod view;
 
 use eclipse_protocol::{ColourSlot, KEYS, Layer, MODELS, PerKeyColours, Recording, Rgb, key_by_id};
-use rune::{App, AppSpec, Key, KeyEvent, Mods, Tx};
+use rune::{App, AppSpec, Key, KeyEvent, Mods, TextEdit, Tx};
 
 use crate::model::{Link, PerKey, State, Tab};
 use crate::settings::Settings;
@@ -27,6 +27,15 @@ const HEADLESS_FLAGS: [&str; 10] = [
     "--video",
     "--html",
     "--desktop",
+];
+
+const FONTS: [&[u8]; 6] = [
+    include_bytes!("../assets/fonts/Geist-Regular.ttf"),
+    include_bytes!("../assets/fonts/Geist-Medium.ttf"),
+    include_bytes!("../assets/fonts/Geist-SemiBold.ttf"),
+    include_bytes!("../assets/fonts/Geist-Bold.ttf"),
+    include_bytes!("../assets/fonts/GeistMono-Regular.ttf"),
+    include_bytes!("../assets/fonts/GeistMono-Medium.ttf"),
 ];
 
 const FIXTURE: &str =
@@ -54,10 +63,11 @@ fn init() -> State {
     s
 }
 
-fn on_key(_: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
+fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     match ev.key {
         Key::Command('w') => tx.close_window(),
         Key::Command('q') => tx.quit(),
+        Key::Command('f') if s.tab == Tab::Keys && s.selected.is_some() => tx.focus(view::keys::SEARCH, true),
         _ => return false,
     }
     true
@@ -82,12 +92,30 @@ fn connected(s: &mut State) {
 
 fn scene_keys(s: &mut State) {
     connected(s);
+    let profile = s.editing;
+    if let Some(snapshot) = s.snapshot.as_mut() {
+        let base = presets::with_mac_layout(&snapshot.profile(profile).base);
+        snapshot.profile_mut(profile).base = base;
+    }
     s.selected = key_by_id("AltLeft").map(|k| k.slot);
     s.group = model::Group::Modifiers;
-    for (code, text) in [("KeyA", "a"), ("AltRight", ""), ("KeyA", "ą"), ("KeyL", "ł")] {
-        s.tester
-            .record(code.into(), Some(text.into()), Mods::NONE, true, false);
-        s.tester.record(code.into(), None, Mods::NONE, false, false);
+}
+
+fn scene_live_test(s: &mut State) {
+    scene_keys(s);
+    s.open_live_test();
+    let option = Mods {
+        alt: true,
+        ..Mods::NONE
+    };
+    for (code, text, mods) in [
+        ("KeyA", "a", Mods::NONE),
+        ("AltRight", "", option),
+        ("KeyA", "ą", option),
+        ("KeyL", "ł", option),
+    ] {
+        s.tester.record(code.into(), Some(text.into()), mods, true, false);
+        s.tester.record(code.into(), None, mods, false, false);
     }
     s.tester.record(
         "AltRight".into(),
@@ -99,6 +127,12 @@ fn scene_keys(s: &mut State) {
         true,
         false,
     );
+}
+
+fn scene_key_search(s: &mut State) {
+    scene_keys(s);
+    s.search = TextEdit::new("up");
+    s.search.focused = true;
 }
 
 fn scene_fn_layer(s: &mut State) {
@@ -184,8 +218,10 @@ fn scene_unavailable(s: &mut State) {
 
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 9] = [
+const SCENES: [Scene; 11] = [
     ("keys", scene_keys),
+    ("live-test", scene_live_test),
+    ("key-search", scene_key_search),
     ("fn-layer", scene_fn_layer),
     ("lighting", scene_lighting),
     ("per-key", scene_per_key),
@@ -200,8 +236,10 @@ fn main() {
     let spec = AppSpec {
         scenes: &SCENES,
         on_key: Some(on_key),
+        fonts: &FONTS,
+        families: ("Geist", "Geist Mono"),
         min_size: Some((1080.0, 720.0)),
-        ..AppSpec::new("Eclipse", (1120.0, 860.0), init, view::view)
+        ..AppSpec::new("Eclipse", (1280.0, 860.0), init, view::view)
     };
     let mut app = App::new(spec).keep_running().on_focus(focus_the_tester);
     let background = std::env::args().any(|a| a == "--background");

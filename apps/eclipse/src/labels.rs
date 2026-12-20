@@ -100,12 +100,32 @@ fn mods_prefix(mods: Mods, role: Role) -> String {
     out
 }
 
+fn modifier_name(code: u8, role: Role) -> String {
+    let side = if code < 0xe4 { "Left" } else { "Right" };
+    let name = match (code & 0x03, role) {
+        (0, Role::Mac) => "⌃ Control",
+        (1, _) => "⇧ Shift",
+        (2, Role::Mac) => "⌥ Option",
+        (3, Role::Mac) => "⌘ Command",
+        (0, _) => "Ctrl",
+        (2, _) if code == 0xe6 => "AltGr",
+        (2, _) => "Alt",
+        _ => "Win",
+    };
+    format!("{side} {name}")
+}
+
 pub fn describe(action: Action, role: Role) -> String {
     match action {
         Action::Disabled => "Nothing (disabled)".into(),
-        Action::Key(code) => {
-            usage_by_code(code).map_or_else(|| format!("Key {code:#04x}"), |u| u.label.into())
-        }
+        Action::Key(code) => match code {
+            0x4f => "→ Right".into(),
+            0x50 => "← Left".into(),
+            0x51 => "↓ Down".into(),
+            0x52 => "↑ Up".into(),
+            0xe0..=0xe7 => modifier_name(code, role),
+            _ => usage_by_code(code).map_or_else(|| format!("Key {code:#04x}"), |u| u.label.into()),
+        },
         Action::Combo { mods, usage } => {
             format!(
                 "{}{}",
@@ -181,6 +201,56 @@ pub fn choices(group: Group) -> Vec<Action> {
     }
 }
 
+pub fn group_of(action: Action) -> Group {
+    Group::ALL
+        .into_iter()
+        .find(|g| choices(*g).contains(&action))
+        .unwrap_or(Group::Special)
+}
+
+pub fn choice(action: Action, role: Role) -> String {
+    match action {
+        Action::Key(code @ 0xe0..=0xe7) => {
+            format!(
+                "{} {}",
+                if code < 0xe4 { "Left" } else { "Right" },
+                cap(action, role)
+            )
+        }
+        Action::Key(0x4f..=0x52) => describe(action, role),
+        Action::Key(_) | Action::Consumer(_) => {
+            let cap = cap(action, role);
+            if cap.is_empty() {
+                describe(action, role)
+            } else {
+                cap
+            }
+        }
+        _ => describe(action, role),
+    }
+}
+
+pub fn search(query: &str, role: Role) -> Vec<(Group, Vec<Action>)> {
+    let query = query.trim().to_lowercase();
+    if query.is_empty() {
+        return Vec::new();
+    }
+    Group::ALL
+        .into_iter()
+        .map(|group| {
+            let found = choices(group)
+                .into_iter()
+                .filter(|a| {
+                    choice(*a, role).to_lowercase().contains(&query)
+                        || describe(*a, role).to_lowercase().contains(&query)
+                })
+                .collect::<Vec<_>>();
+            (group, found)
+        })
+        .filter(|(_, found)| !found.is_empty())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -208,5 +278,71 @@ mod tests {
         assert_eq!(cap(right_alt, Role::Windows), "AltGr");
         assert_eq!(cap(left_win, Role::Mac), "⌘ Cmd");
         assert_eq!(cap(right_alt, Role::Mac), "⌥ Opt");
+    }
+
+    #[test]
+    fn a_modifier_is_named_with_its_side_in_the_words_of_the_profile() {
+        assert_eq!(describe(Action::Key(0xe3), Role::Mac), "Left ⌘ Command");
+        assert_eq!(describe(Action::Key(0xe2), Role::Mac), "Left ⌥ Option");
+        assert_eq!(describe(Action::Key(0xe3), Role::Windows), "Left Win");
+        assert_eq!(describe(Action::Key(0xe6), Role::Windows), "Right AltGr");
+        assert_eq!(describe(Action::Key(0xe5), Role::Mac), "Right ⇧ Shift");
+    }
+
+    fn names(found: &[(Group, Vec<Action>)]) -> Vec<(Group, Vec<String>)> {
+        found
+            .iter()
+            .map(|(g, actions)| (*g, actions.iter().map(|a| choice(*a, Role::Mac)).collect()))
+            .collect()
+    }
+
+    #[test]
+    fn up_finds_the_arrow_page_up_volume_and_scroll_in_their_groups() {
+        assert_eq!(
+            names(&search("up", Role::Mac)),
+            vec![
+                (Group::Navigation, vec!["PgUp".to_owned(), "↑ Up".to_owned()]),
+                (Group::Media, vec!["Vol +".to_owned()]),
+                (Group::Mouse, vec!["Scroll up".to_owned()]),
+            ]
+        );
+    }
+
+    #[test]
+    fn search_ignores_case_and_surrounding_spaces() {
+        assert_eq!(
+            search("  VOLUME UP ", Role::Windows),
+            search("volume up", Role::Windows)
+        );
+        assert_eq!(
+            search("volume up", Role::Windows),
+            vec![(Group::Media, vec![Action::Consumer(ConsumerCode::VOLUME_UP)])]
+        );
+    }
+
+    #[test]
+    fn an_empty_query_finds_nothing() {
+        assert!(search("", Role::Mac).is_empty());
+        assert!(search("   ", Role::Mac).is_empty());
+    }
+
+    #[test]
+    fn a_query_that_names_no_key_finds_nothing() {
+        assert!(search("qqq", Role::Mac).is_empty());
+    }
+
+    #[test]
+    fn every_choice_is_found_under_its_own_name() {
+        for group in Group::ALL {
+            for action in choices(group) {
+                let found = search(&choice(action, Role::Windows), Role::Windows);
+                assert!(
+                    found
+                        .iter()
+                        .any(|(g, actions)| *g == group && actions.contains(&action)),
+                    "{action:?}"
+                );
+            }
+        }
     }
 }

@@ -1,3 +1,5 @@
+use std::f32::consts::{FRAC_PI_2, PI};
+
 use eclipse_protocol::{Action, KEYS, Layer, Layout, PerKeyColours, Rgb, key_by_id, usage_by_id};
 use rune::{El, TextStyle, el, text};
 
@@ -5,18 +7,58 @@ use crate::labels;
 use crate::model::State;
 use crate::settings::Role;
 use crate::tester;
-use crate::theme::{Palette, rgb};
+use crate::theme::{self, Palette, rgb};
 use crate::view::widgets::{self, BODY};
 
-pub const UNIT: f32 = 52.0;
-const GAP: f32 = 5.0;
+const GAP: f32 = 4.0;
 const WIDTH_UNITS: f32 = 18.25;
-const HEIGHT_UNITS: f32 = 6.25;
-const PAD: f32 = 16.0;
+const HEIGHT_UNITS: f32 = 6.0;
+const PAD_X: f32 = 18.0;
+const PAD_TOP: f32 = 16.0;
+const PAD_BOTTOM: f32 = 20.0;
+const FN_ROW_GAP: f32 = 8.0;
+const LARGEST_UNIT: f32 = 44.0;
 const TINT: f32 = 0.16;
 
-const LEGEND: TextStyle = TextStyle::new(11.5, 550.0);
-const LEGEND_SMALL: TextStyle = TextStyle::new(9.5, 550.0);
+const LEGEND: TextStyle = TextStyle::new(10.0, 600.0).lh(12.0);
+const LEGEND_TIGHT: TextStyle = TextStyle::new(9.0, 600.0).lh(12.0).tracking(-0.18);
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Board {
+    pub unit: f32,
+}
+
+impl Board {
+    pub fn fitting(width: f32) -> Board {
+        Board {
+            unit: ((width - PAD_X * 2.0 + GAP) / WIDTH_UNITS).min(LARGEST_UNIT),
+        }
+    }
+
+    pub fn width(self) -> f32 {
+        WIDTH_UNITS * self.unit - GAP + PAD_X * 2.0
+    }
+
+    pub fn height(self) -> f32 {
+        HEIGHT_UNITS * self.unit - GAP + FN_ROW_GAP + PAD_TOP + PAD_BOTTOM
+    }
+
+    fn left(self, cap: Cap) -> f32 {
+        PAD_X + cap.x * self.unit
+    }
+
+    fn top(self, cap: Cap) -> f32 {
+        if cap.y == 0.0 {
+            PAD_TOP
+        } else {
+            PAD_TOP + (cap.y - 0.25) * self.unit + FN_ROW_GAP
+        }
+    }
+
+    fn size(self, cap: Cap) -> (f32, f32) {
+        (cap.w * self.unit - GAP, self.unit - GAP)
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cap {
@@ -140,14 +182,6 @@ pub fn caps() -> Vec<Cap> {
     c
 }
 
-pub fn width() -> f32 {
-    WIDTH_UNITS * UNIT - GAP + PAD * 2.0
-}
-
-pub fn height() -> f32 {
-    HEIGHT_UNITS * UNIT - GAP + PAD * 2.0
-}
-
 pub fn held_slots(s: &State) -> Vec<usize> {
     s.tester.held.iter().flat_map(|code| sent_by(s, code)).collect()
 }
@@ -177,50 +211,76 @@ pub fn on_layout(s: &State, p: Palette, draw: impl FnOnce() -> El) -> El {
     }
 }
 
-fn frame(p: Palette, caps: impl IntoIterator<Item = El>) -> El {
-    el().key("keyboard")
-        .size(width(), height())
-        .radius(18.0)
-        .fill(p.panel)
-        .border(1.0, p.line)
-        .shadow(10.0, 30.0, rune::oklcha(0.0, 0.0, 0.0, 0.35))
+fn frame(board: Board, caps: impl IntoIterator<Item = El>) -> El {
+    let look = theme::case();
+    look.shadows
+        .into_iter()
+        .fold(
+            el().key("keyboard")
+                .size(board.width(), board.height())
+                .radius(18.0)
+                .fill(look.fill)
+                .linear_gradient(PI, look.stops),
+            El::box_shadow,
+        )
         .children(caps)
 }
 
-pub fn view(s: &State, p: Palette) -> El {
+pub fn view(s: &State, board: Board) -> El {
     let held = held_slots(s);
     let connected = s.snapshot.is_some();
     frame(
-        p,
+        board,
         caps().into_iter().filter_map(|cap| {
             let key = key_by_id(cap.id)?;
-            Some(keycap(s, p, cap, key.slot, held.contains(&key.slot), connected))
+            Some(keycap(
+                s,
+                board,
+                cap,
+                key.slot,
+                held.contains(&key.slot),
+                connected,
+            ))
         }),
     )
 }
 
-pub fn colours(p: Palette, role: Role, colours: Option<&PerKeyColours>) -> El {
+pub fn colours(p: Palette, role: Role, colours: Option<&PerKeyColours>, board: Board) -> El {
     frame(
-        p,
+        board,
         caps().into_iter().filter_map(|cap| {
             let key = key_by_id(cap.id)?;
-            Some(lit_cap(p, role, cap, colours.and_then(|c| c.colour(key.slot))))
+            Some(lit_cap(
+                p,
+                role,
+                board,
+                cap,
+                colours.and_then(|c| c.colour(key.slot)),
+            ))
         }),
     )
 }
 
-fn lit_cap(p: Palette, role: Role, cap: Cap, colour: Option<Rgb>) -> El {
+const LEGEND_ADVANCE: f32 = 5.6;
+const FACE_INSET: f32 = 22.0;
+
+fn tight(board: Board, cap: Cap, legend: &str) -> bool {
+    legend.chars().count() as f32 * LEGEND_ADVANCE > board.size(cap).0 - FACE_INSET
+}
+
+fn lit_cap(p: Palette, role: Role, board: Board, cap: Cap, colour: Option<Rgb>) -> El {
     let name = physical_label(cap.id);
     let legend = usage_by_id(cap.id).map_or_else(|| name.clone(), |u| labels::cap(Action::Key(u.code), role));
-    let long = legend.chars().count() as f32 > cap.w * 4.5;
-    let w = cap.w * UNIT - GAP;
+    let (w, h) = board.size(cap);
+    let tight = tight(board, cap, &legend);
     let lit = colour.filter(|c| *c != Rgb::new(0, 0, 0));
     let face = el()
         .key(cap.id)
-        .absolute(PAD + cap.x * UNIT, PAD + cap.y * UNIT)
-        .size(w, UNIT - GAP)
+        .absolute(board.left(cap), board.top(cap))
+        .size(w, h)
         .radius(8.0)
-        .padding(7.0)
+        .pt(6.0)
+        .px(if tight { 4.0 } else { 7.0 })
         .label(match colour {
             Some(c) => format!("{name}: #{:02x}{:02x}{:02x}", c.r, c.g, c.b),
             None => name.clone(),
@@ -228,9 +288,8 @@ fn lit_cap(p: Palette, role: Role, cap: Cap, colour: Option<Rgb>) -> El {
         .child(
             text(legend)
                 .key("legend")
-                .font(if long { LEGEND_SMALL } else { LEGEND })
-                .color(p.text)
-                .truncate(),
+                .font(if tight { LEGEND_TIGHT } else { LEGEND })
+                .color(p.text),
         );
     match lit {
         Some(c) => face
@@ -238,8 +297,8 @@ fn lit_cap(p: Palette, role: Role, cap: Cap, colour: Option<Rgb>) -> El {
             .border(1.0, p.cap_edge.mix(rgb(c), 0.5))
             .child(
                 el().key("led")
-                    .absolute(7.0, UNIT - GAP - 9.0)
-                    .size(w - 14.0, 3.0)
+                    .absolute(6.0, h - 8.0)
+                    .size(w - 12.0, 3.0)
                     .radius(1.5)
                     .fill(rgb(c)),
             ),
@@ -247,28 +306,89 @@ fn lit_cap(p: Palette, role: Role, cap: Cap, colour: Option<Rgb>) -> El {
     }
 }
 
-fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: bool) -> El {
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Glow {
+    None,
+    Selected,
+    Held,
+}
+
+fn wall(w: f32, h: f32, light: bool, glow: Glow, legend: String, tight: bool) -> El {
+    let look = theme::cap_look(light);
+    let (fw, fh) = (w - 10.0, h - 10.0);
+    let face = look
+        .face_shadows
+        .into_iter()
+        .fold(
+            el().key("face")
+                .size(fw, fh)
+                .radius(6.0)
+                .pt(4.0)
+                .px(if tight { 4.0 } else { 6.0 })
+                .fill(look.face[1])
+                .gradient(look.face[0], look.face[1])
+                .radial_gradient(
+                    [0.5, 0.7],
+                    [fw * 0.7, fh * 0.6],
+                    [(0.0, look.sheen), (1.0, look.sheen.alpha(0.0))],
+                )
+                .clip_rounded(6.0),
+            El::box_shadow,
+        )
+        .child(
+            text(legend)
+                .key("legend")
+                .font(if tight { LEGEND_TIGHT } else { LEGEND })
+                .color(look.legend),
+        );
+    let corona = match glow {
+        Glow::None => Vec::new(),
+        Glow::Selected => theme::selected_corona().to_vec(),
+        Glow::Held => theme::held_corona().to_vec(),
+    };
+    look.wall_shadows
+        .into_iter()
+        .chain(corona)
+        .fold(
+            el().size(w, h)
+                .radius(8.0)
+                .pt(2.0)
+                .px(5.0)
+                .fill(look.fill)
+                .linear_gradient(PI, look.wall),
+            El::box_shadow,
+        )
+        .child(
+            el().key("sides")
+                .absolute(0.0, 0.0)
+                .size(w, h)
+                .radius(8.0)
+                .linear_gradient(FRAC_PI_2, look.sides),
+        )
+        .child(face)
+}
+
+fn keycap(s: &State, board: Board, cap: Cap, slot: usize, held: bool, connected: bool) -> El {
     let action = s.action(slot);
-    let changed = connected && s.is_changed(slot);
+    let light = connected && s.is_changed(slot);
     let selected = s.selected == Some(slot);
     let role = s.role_shown();
     let legend = action.map_or_else(|| physical_label(cap.id), |a| labels::cap(a, role));
-    let long = legend.chars().count() as f32 > cap.w * 4.5;
-    let (fill, edge) = if selected {
-        (p.accent_soft, p.accent)
+    let glow = if selected {
+        Glow::Selected
     } else if held {
-        (p.cap_hover, p.glow)
+        Glow::Held
     } else {
-        (p.cap, p.cap_edge)
+        Glow::None
     };
     let name = action.map_or_else(|| physical_label(cap.id), |a| labels::describe(a, role));
-    el().key(cap.id)
-        .absolute(PAD + cap.x * UNIT, PAD + cap.y * UNIT)
-        .size(cap.w * UNIT - GAP, UNIT - GAP)
-        .radius(8.0)
-        .fill(fill)
-        .border(if selected || held { 2.0 } else { 1.0 }, edge)
-        .hover_fill(if selected { p.accent_soft } else { p.cap_hover })
+    let (w, h) = board.size(cap);
+    let tight = tight(board, cap, &legend);
+    wall(w, h, light, glow, legend, tight)
+        .key(cap.id)
+        .absolute(board.left(cap), board.top(cap))
+        .hover_brightness(1.25)
+        .press_offset(0.0, 1.0)
         .role("button")
         .label(format!("{}: {name}", physical_label(cap.id)))
         .checked(selected)
@@ -276,33 +396,16 @@ fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: b
             Some(note) => format!("{name}. {note}"),
             None => name,
         })
-        .on_press(crate::view::widgets::press(move |s: &mut State| {
+        .on_press(widgets::press(move |s: &mut State| {
             s.selected = if s.selected == Some(slot) {
                 None
             } else {
                 Some(slot)
             };
             if let Some(action) = s.action(slot) {
-                s.group = crate::view::keys::group_of(action);
+                s.group = labels::group_of(action);
             }
         }))
-        .padding(7.0)
-        .child(
-            text(legend)
-                .key("legend")
-                .font(if long { LEGEND_SMALL } else { LEGEND })
-                .color(if changed { p.accent_text } else { p.text })
-                .truncate(),
-        )
-        .child(if changed {
-            el().key("changed")
-                .absolute(cap.w * UNIT - GAP - 13.0, 6.0)
-                .size(6.0, 6.0)
-                .radius(3.0)
-                .fill(p.accent)
-        } else {
-            el().key("changed").size(0.0, 0.0)
-        })
 }
 
 pub fn physical_label(id: &str) -> String {

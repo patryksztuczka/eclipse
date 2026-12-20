@@ -1,21 +1,50 @@
-use rune::{El, Icon, TextStyle, Tx, col, el, row, text};
+use rune::{El, Icon, Span, TextStyle, Tx, col, el, row, text};
 
 use crate::model::State;
-use crate::theme::Palette;
+use crate::theme::{self, Palette};
 
-pub const SMALL: TextStyle = TextStyle::new(11.5, 500.0);
-pub const BODY: TextStyle = TextStyle::new(13.0, 400.0);
+pub const SMALL: TextStyle = TextStyle::new(12.0, 400.0);
+pub const BODY: TextStyle = TextStyle::new(13.0, 400.0).lh(18.0);
 pub const STRONG: TextStyle = TextStyle::new(13.0, 600.0);
-pub const HEADING: TextStyle = TextStyle::new(15.0, 650.0);
-pub const TITLE: TextStyle = TextStyle::new(18.0, 650.0);
-pub const HERO: TextStyle = TextStyle::new(22.0, 700.0);
-pub const OVERLINE: TextStyle = TextStyle::new(10.5, 650.0);
+pub const TITLE: TextStyle = TextStyle::new(18.0, 600.0).tracking(-0.36);
+pub const OVERLINE: TextStyle = TextStyle::new(10.0, 400.0).mono().tracking(1.4).lh(12.0);
+pub const TAB: TextStyle = TextStyle::new(11.0, 500.0).mono().tracking(1.76).lh(14.0);
+pub const GROUP: TextStyle = TextStyle::new(11.0, 500.0).mono().tracking(1.32).lh(14.0);
+pub const PILL: TextStyle = TextStyle::new(13.0, 500.0).lh(16.0);
+pub const WORDMARK: TextStyle = TextStyle::new(16.0, 600.0).tracking(5.12).lh(20.0);
+pub const LABEL: TextStyle = TextStyle::new(11.0, 400.0).mono().tracking(1.54).lh(14.0);
+pub const MONO: TextStyle = TextStyle::new(11.0, 400.0).mono().tracking(1.32).lh(14.0);
+pub const CODE: TextStyle = TextStyle::new(11.0, 400.0).mono().tracking(0.44).lh(14.0);
+pub const SHORTCUT: TextStyle = TextStyle::new(10.0, 400.0).mono().tracking(0.8).lh(12.0);
+pub const NAME: TextStyle = TextStyle::new(14.0, 600.0).lh(18.0);
+pub const STROKE: TextStyle = TextStyle::new(14.0, 500.0).lh(18.0);
+pub const GLYPH: TextStyle = TextStyle::new(22.0, 600.0).lh(26.0);
+pub const FIELD: TextStyle = TextStyle::new(13.0, 400.0).lh(16.0);
+pub const HEADLINE: TextStyle = TextStyle::new(40.0, 700.0).tracking(-1.6).lh(44.0);
 pub const ROOT: &str = "window";
 
 pub static GEAR: Icon = Icon {
     name: "gear",
     view: 16.0,
     body: r#"<path d="M12.64 6.41 L14.50 6.87 L14.50 9.13 L12.64 9.59 L12.40 10.16 L13.40 11.80 L11.80 13.40 L10.16 12.40 L9.59 12.64 L9.13 14.50 L6.87 14.50 L6.41 12.64 L5.84 12.40 L4.20 13.40 L2.60 11.80 L3.60 10.16 L3.36 9.59 L1.50 9.13 L1.50 6.87 L3.36 6.41 L3.60 5.84 L2.60 4.20 L4.20 2.60 L5.84 3.60 L6.41 3.36 L6.87 1.50 L9.13 1.50 L9.59 3.36 L10.16 3.60 L11.80 2.60 L13.40 4.20 L12.40 5.84 Z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/><circle cx="8" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.2"/>"#,
+};
+
+pub static SEARCH: Icon = Icon {
+    name: "search",
+    view: 14.0,
+    body: r#"<circle cx="6" cy="6" r="4.25" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M9.2 9.2L12.5 12.5" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>"#,
+};
+
+pub static CROSS: Icon = Icon {
+    name: "cross",
+    view: 8.0,
+    body: r#"<path d="M1 1L7 7M7 1L1 7" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>"#,
+};
+
+pub static CHEVRON_RIGHT: Icon = Icon {
+    name: "chevron-right",
+    view: 10.0,
+    body: r#"<path d="M3 1.5L6.5 5L3 8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>"#,
 };
 
 pub static CHEVRON_DOWN: Icon = Icon {
@@ -38,7 +67,29 @@ pub fn settle(s: &mut State, tx: &mut Tx) {
     }
 }
 
-pub const MONO: TextStyle = TextStyle::new(12.0, 500.0).mono();
+pub fn pill(key: String, on: bool, p: Palette) -> El {
+    let base = row()
+        .key(key)
+        .role("button")
+        .checked(on)
+        .h(32.0)
+        .px(14.0)
+        .center()
+        .radius(16.0)
+        .press_offset(0.0, 1.0);
+    if on {
+        let lit = theme::lit_pill();
+        let base = base
+            .fill(lit.stops[1].1)
+            .radial_gradient([0.5, 0.28], [90.0, 26.0], lit.stops);
+        lit.shadows.into_iter().fold(base, El::box_shadow)
+    } else {
+        theme::pill()
+            .into_iter()
+            .fold(base.fill(p.panel), El::box_shadow)
+            .hover_fill(p.raised)
+    }
+}
 
 pub fn chip(
     key: String,
@@ -48,25 +99,26 @@ pub fn chip(
     f: impl Fn(&mut State) + 'static,
 ) -> El {
     let label = label.into();
-    row()
-        .key(key)
-        .role("button")
+    pill(key, on, p)
         .label(label.clone())
-        .checked(on)
-        .h(30.0)
-        .px(12.0)
-        .center()
-        .radius(8.0)
-        .fill(if on { p.accent_soft } else { p.raised })
-        .border(1.0, if on { p.accent } else { p.line })
-        .hover_border(if on { p.accent } else { p.cap_edge })
-        .hover_fill(if on { p.accent_soft } else { p.cap_hover })
         .on_press(press(f))
-        .child(
-            text(label)
-                .font(SMALL)
-                .color(if on { p.accent_text } else { p.text }),
-        )
+        .child(text(label).font(PILL).color(if on { p.ink } else { p.soft }))
+}
+
+pub fn marked(label: String, mark: Option<std::ops::Range<usize>>, on: bool, p: Palette) -> El {
+    let spans = mark
+        .map(|m| {
+            vec![
+                Span::new(m.start, m.end)
+                    .color(if on { p.ink } else { p.text })
+                    .underline(p.muted),
+            ]
+        })
+        .unwrap_or_default();
+    text(label)
+        .font(PILL)
+        .color(if on { p.ink } else { p.soft })
+        .spans(spans)
 }
 
 pub fn button(
@@ -97,38 +149,56 @@ enum Look {
 }
 
 fn styled_button(key: &str, label: String, look: Look, p: Palette) -> El {
-    let (fill, edge, hover, ink) = match look {
-        Look::Primary => (p.accent, p.accent, p.accent_text, p.bg),
-        Look::Plain => (p.raised, p.line, p.cap_hover, p.text),
-        Look::Destructive => (p.raised, p.bad, p.cap_hover, p.bad),
-    };
-    row()
+    let base = row()
         .key(key.to_owned())
         .role("button")
         .label(label.clone())
         .h(32.0)
-        .px(14.0)
+        .px(16.0)
         .center()
-        .radius(8.0)
-        .fill(fill)
-        .border(1.0, edge)
-        .hover_fill(hover)
-        .child(text(label).font(STRONG).color(ink))
+        .radius(16.0)
+        .press_offset(0.0, 1.0);
+    match look {
+        Look::Primary => {
+            let lit = theme::lit_pill();
+            let base = base
+                .fill(lit.stops[1].1)
+                .radial_gradient([0.5, 0.28], [90.0, 26.0], lit.stops)
+                .hover_brightness(1.04);
+            lit.shadows
+                .into_iter()
+                .fold(base, El::box_shadow)
+                .child(text(label).font(PILL).color(p.ink))
+        }
+        Look::Plain | Look::Destructive => theme::pill()
+            .into_iter()
+            .fold(base.fill(p.panel), El::box_shadow)
+            .hover_fill(p.raised)
+            .child(
+                text(label)
+                    .font(PILL)
+                    .color(if look == Look::Plain { p.soft } else { p.bad }),
+            ),
+    }
 }
 
 pub type Segment = (String, bool, Box<dyn Fn(&mut State)>);
 
 pub fn segmented(key: &str, items: Vec<Segment>, p: Palette) -> El {
-    row()
-        .key(key.to_owned())
-        .role("radiogroup")
-        .padding(3.0)
-        .gap(2.0)
-        .radius(10.0)
-        .fill(p.panel)
-        .border(1.0, p.line)
-        .children(items.into_iter().enumerate().map(|(i, (label, on, f))| {
+    theme::pill()
+        .into_iter()
+        .fold(
             row()
+                .key(key.to_owned())
+                .role("radiogroup")
+                .padding(3.0)
+                .gap(2.0)
+                .radius(17.0)
+                .fill(p.panel),
+            El::box_shadow,
+        )
+        .children(items.into_iter().enumerate().map(|(i, (label, on, f))| {
+            let segment = row()
                 .key(format!("{key}-{i}"))
                 .role("radio")
                 .label(label.clone())
@@ -136,13 +206,96 @@ pub fn segmented(key: &str, items: Vec<Segment>, p: Palette) -> El {
                 .h(28.0)
                 .px(14.0)
                 .center()
-                .radius(7.0)
-                .fill(if on { p.raised } else { p.panel })
-                .border(1.0, if on { p.line } else { p.panel })
-                .hover_fill(p.raised)
+                .radius(14.0)
                 .on_press(press(move |s: &mut State| f(s)))
-                .child(text(label).font(SMALL).color(if on { p.text } else { p.muted }))
+                .child(text(label).font(PILL).color(if on { p.ink } else { p.muted }));
+            if on {
+                let lit = theme::lit_pill();
+                segment
+                    .fill(lit.stops[1].1)
+                    .radial_gradient([0.5, 0.28], [40.0, 20.0], lit.stops)
+            } else {
+                segment.hover_fill(p.raised)
+            }
         }))
+}
+
+pub type Tab = (String, String, bool, Box<dyn Fn(&mut State)>);
+
+pub fn tabs(
+    key: &str,
+    gap: f32,
+    font: rune::TextStyle,
+    idle: rune::Color,
+    items: Vec<Tab>,
+    p: Palette,
+) -> El {
+    row()
+        .key(key.to_owned())
+        .role("radiogroup")
+        .gaps(10.0, gap)
+        .flex_wrap()
+        .children(items.into_iter().map(|(item, label, on, f)| {
+            col()
+                .key(item)
+                .role("radio")
+                .label(label.clone())
+                .checked(on)
+                .pb(3.0)
+                .border_sides(
+                    [0.0, 0.0, 1.0, 0.0],
+                    if on { p.text } else { rune::Color::TRANSPARENT },
+                )
+                .on_press(press(move |s: &mut State| f(s)))
+                .child(
+                    text(label.to_uppercase())
+                        .font(font)
+                        .color(if on { p.text } else { idle }),
+                )
+        }))
+}
+
+pub fn link(key: &str, words: &str, extra: Option<&str>, p: Palette, f: impl Fn(&mut State) + 'static) -> El {
+    let label = match extra {
+        Some(extra) => format!("{words} {extra}"),
+        None => words.to_owned(),
+    };
+    let shown = label.to_uppercase();
+    let spans = extra
+        .map(|_| vec![Span::new(words.to_uppercase().len() + 1, shown.len()).color(p.text)])
+        .unwrap_or_default();
+    col()
+        .key(key.to_owned())
+        .role("button")
+        .label(label.clone())
+        .pb(3.0)
+        .border_sides([0.0, 0.0, 1.0, 0.0], p.cap_edge)
+        .hover_border(p.muted)
+        .on_press(press(f))
+        .child(text(shown).font(TAB).color(p.muted).spans(spans))
+}
+
+pub fn round(key: &str, label: &str, size: f32, p: Palette) -> El {
+    theme::pill().into_iter().fold(
+        row()
+            .key(key.to_owned())
+            .role("button")
+            .label(label.to_owned())
+            .help(label.to_owned())
+            .size(size, size)
+            .center()
+            .radius(size / 2.0)
+            .fill(p.panel)
+            .hover_fill(p.raised),
+        El::box_shadow,
+    )
+}
+
+pub fn lit_dot(key: &str, p: Palette) -> El {
+    theme::lit_dot().into_iter().fold(
+        el().key(key.to_owned()).size(6.0, 6.0).radius(3.0).fill(p.accent),
+        El::box_shadow,
+    )
 }
 
 pub fn toggle(key: &str, on: bool, p: Palette, f: impl Fn(&mut State) + 'static) -> El {
@@ -158,7 +311,7 @@ pub fn toggle(key: &str, on: bool, p: Palette, f: impl Fn(&mut State) + 'static)
                 .absolute(if on { 19.0 } else { 3.0 }, 3.0)
                 .size(18.0, 18.0)
                 .radius(9.0)
-                .fill(p.text),
+                .fill(if on { p.ink } else { p.muted }),
         )
 }
 
@@ -178,10 +331,11 @@ pub fn dialog(key: &str, title: &str, width: f32, body: El, p: Palette) -> El {
                 .w(width)
                 .padding(24.0)
                 .gap(18.0)
-                .radius(16.0)
+                .radius(18.0)
                 .fill(p.panel)
-                .border(1.0, p.line)
-                .shadow(12.0, 40.0, p.scrim)
+                .box_shadow(theme::ring(0xffffff12))
+                .box_shadow(theme::pill()[0])
+                .shadow(30.0, 60.0, p.scrim)
                 .child(body),
         )
 }
@@ -215,9 +369,10 @@ pub fn card(key: &str, p: Palette) -> El {
         .key(key.to_owned())
         .padding(18.0)
         .gap(12.0)
-        .radius(14.0)
+        .radius(16.0)
         .fill(p.panel)
-        .border(1.0, p.line)
+        .box_shadow(theme::ring(0xffffff12))
+        .box_shadow(theme::pill()[0])
 }
 
 pub fn overline(label: &str, p: Palette) -> El {
@@ -225,18 +380,23 @@ pub fn overline(label: &str, p: Palette) -> El {
 }
 
 pub fn dot(key: &str, color: rune::Color) -> El {
-    el().key(key.to_owned()).size(8.0, 8.0).radius(4.0).fill(color)
+    el().key(key.to_owned()).size(6.0, 6.0).radius(3.0).fill(color)
 }
 
 pub fn badge(key: &str, label: impl Into<String>, color: rune::Color, p: Palette) -> El {
-    row()
-        .key(key.to_owned())
-        .h(22.0)
-        .px(8.0)
-        .gap(6.0)
-        .items_center()
-        .radius(11.0)
-        .fill(p.raised)
+    theme::pill()
+        .into_iter()
+        .fold(
+            row()
+                .key(key.to_owned())
+                .h(26.0)
+                .px(10.0)
+                .gap(8.0)
+                .items_center()
+                .radius(13.0)
+                .fill(p.panel),
+            El::box_shadow,
+        )
         .child(dot("dot", color))
-        .child(text(label.into()).font(SMALL).color(p.muted))
+        .child(text(label.into().to_uppercase()).font(OVERLINE).color(p.muted))
 }
