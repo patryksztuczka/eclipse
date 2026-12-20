@@ -3,6 +3,7 @@ mod factory;
 mod keymap;
 mod layout;
 mod lighting;
+mod macros;
 mod model;
 mod per_key;
 mod profile_settings;
@@ -17,6 +18,10 @@ pub use factory::factory_keymap;
 pub use keymap::{KEYMAP_BYTES, Keymap, SLOTS};
 pub use layout::{KEYS, Layout, PhysicalKey, key_by_id, key_in_slot};
 pub use lighting::{Direction, Effect, Lighting, MAX_LEVEL, Rgb};
+pub use macros::{
+    MAX_DELAY_MS, MAX_MACRO_EVENTS, MAX_MACROS, Macro, MacroError, MacroEvent, MacroId, MacroKey,
+    RepeatCount, RepeatMode, RepeatModes,
+};
 pub use model::{MODELS, Model, PRODUCT_IDS};
 pub use per_key::{ColourSlot, PerKeyChunk, PerKeyColours};
 pub use profile_settings::ProfileSettings;
