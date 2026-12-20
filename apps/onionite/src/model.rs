@@ -5,7 +5,7 @@ use onionite_protocol::{
 };
 use rune::{AppHandle, Tray};
 
-use crate::device::Worker;
+use crate::device::{Event, Worker};
 use crate::settings::Settings;
 use crate::tester::Tester;
 
@@ -16,7 +16,7 @@ pub enum Link {
     Failed(String),
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProfileState {
     pub base: Keymap,
     pub fn_layer: Keymap,
@@ -39,7 +39,7 @@ impl ProfileState {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Snapshot {
     pub firmware: u16,
     pub timing: Timing,
@@ -239,6 +239,47 @@ impl State {
     pub fn select_profile(&mut self, profile: Profile) {
         if let Some(worker) = &self.worker {
             worker.select(profile);
+        }
+    }
+
+    pub fn apply(&mut self, event: Event) {
+        match event {
+            Event::Searching => {
+                self.link = Link::Searching;
+                self.snapshot = None;
+            }
+            Event::Unavailable(reason) => self.link = Link::Failed(reason),
+            Event::Connected(snapshot) => {
+                self.link = Link::Connected;
+                self.snapshot = Some(*snapshot);
+            }
+            Event::Unreadable(_) | Event::Lost(_) | Event::BackupFailed(_) => {}
+            Event::ActiveProfile(active) => {
+                if let Some(snapshot) = self.snapshot.as_mut() {
+                    snapshot.active = active;
+                }
+            }
+            Event::KeymapStored {
+                profile,
+                layer,
+                keymap,
+                verified,
+            } => {
+                if let Some(snapshot) = self.snapshot.as_mut() {
+                    *snapshot.profile_mut(profile).keymap_mut(layer) = keymap;
+                }
+                self.saving = if verified {
+                    Saving::Saved
+                } else {
+                    Saving::Failed("the keyboard kept a different keymap".into())
+                };
+            }
+            Event::LightingStored { profile, record } => {
+                if let Some(snapshot) = self.snapshot.as_mut() {
+                    snapshot.profile_mut(profile).lighting = record;
+                }
+                self.saving = Saving::Saved;
+            }
         }
     }
 

@@ -3,11 +3,11 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use onionite_hid::{Bus, Error, Keyboard, Port, Transport};
+use onionite_hid::{Bus, Error, Port, Transport};
 use onionite_protocol::{Keymap, Layer, LightingRecord, Profile, Recording, Request};
 use rune::AppHandle;
 
-use crate::model::{Link, Saving, Snapshot, State};
+use crate::model::{Snapshot, State};
 use crate::settings::AutoTarget;
 
 const TICK: Duration = Duration::from_millis(700);
@@ -17,6 +17,38 @@ enum Command {
     WriteKeymap(Profile, Layer, Box<Keymap>),
     WriteLighting(Profile, Box<LightingRecord>),
     Select(Profile),
+}
+
+#[derive(Debug)]
+pub enum Event {
+    Searching,
+    Unavailable(String),
+    Connected(Box<Snapshot>),
+    Unreadable(String),
+    Lost(String),
+    BackupFailed(String),
+    ActiveProfile(Option<Profile>),
+    KeymapStored {
+        profile: Profile,
+        layer: Layer,
+        keymap: Keymap,
+        verified: bool,
+    },
+    LightingStored {
+        profile: Profile,
+        record: LightingRecord,
+    },
+}
+
+impl Event {
+    pub fn problem(&self) -> Option<String> {
+        match self {
+            Event::Unreadable(reason) => Some(format!("could not read the keyboard: {reason}")),
+            Event::Lost(reason) => Some(format!("lost the keyboard: {reason}")),
+            Event::BackupFailed(reason) => Some(format!("could not write a backup: {reason}")),
+            _ => None,
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -45,17 +77,35 @@ impl Worker {
 }
 
 pub fn spawn(app: AppHandle<State>, target: AutoTarget, backups: Option<PathBuf>) -> Worker {
+    let report = move |event: Event| {
+        if let Some(problem) = event.problem() {
+            eprintln!("onionite: {problem}");
+        }
+        app.update(move |s, tx| {
+            let connected = matches!(event, Event::Connected(_));
+            s.apply(event);
+            crate::tray::refresh(s);
+            if connected {
+                tx.instant();
+            }
+        });
+    };
+    start(
+        move || Bus::new().map(|bus| Session::new(bus, target, backups)),
+        report,
+    )
+}
+
+fn start<P: Port>(
+    session: impl FnOnce() -> Result<Session<P>, Error> + Send + 'static,
+    mut report: impl FnMut(Event) + Send + 'static,
+) -> Worker {
     let (tx, rx) = mpsc::channel();
     let spawned = thread::Builder::new()
         .name("onionite-keyboard".into())
-        .spawn(move || {
-            Session {
-                app,
-                target,
-                backups,
-                backed_up: false,
-            }
-            .run(&rx)
+        .spawn(move || match session() {
+            Ok(session) => session.run(&rx, &mut report),
+            Err(e) => report(Event::Unavailable(e.to_string())),
         });
     if let Err(e) = spawned {
         eprintln!("onionite: could not start the keyboard worker: {e}");
@@ -63,146 +113,138 @@ pub fn spawn(app: AppHandle<State>, target: AutoTarget, backups: Option<PathBuf>
     Worker { tx }
 }
 
-struct Session {
-    app: AppHandle<State>,
+struct Session<P> {
+    port: P,
+    tick: Duration,
     target: AutoTarget,
     backups: Option<PathBuf>,
     backed_up: bool,
 }
 
-impl Session {
-    fn run(mut self, rx: &Receiver<Command>) {
-        let mut bus = match Bus::new() {
-            Ok(bus) => bus,
-            Err(e) => {
-                let message = e.to_string();
-                self.app.update(move |s, _| s.link = Link::Failed(message));
-                return;
-            }
-        };
-        let mut keyboard: Option<Keyboard> = None;
+struct Connection<T> {
+    keyboard: T,
+    active: Option<Profile>,
+}
+
+impl<P: Port> Session<P> {
+    fn new(port: P, target: AutoTarget, backups: Option<PathBuf>) -> Self {
+        Session {
+            port,
+            tick: TICK,
+            target,
+            backups,
+            backed_up: false,
+        }
+    }
+
+    fn run(mut self, rx: &Receiver<Command>, report: &mut impl FnMut(Event)) {
+        let mut connection: Option<Connection<P::Transport>> = None;
         let mut searching_shown = false;
         loop {
-            let commands = match rx.recv_timeout(TICK) {
+            let commands = match rx.recv_timeout(self.tick) {
                 Ok(first) => coalesce(first, rx),
                 Err(RecvTimeoutError::Timeout) => Vec::new(),
                 Err(RecvTimeoutError::Disconnected) => return,
             };
-            if let Some(kb) = &keyboard {
+            if let Some(open) = connection.as_mut() {
                 let outcome = commands
                     .into_iter()
-                    .try_for_each(|c| self.handle(kb, c))
-                    .and_then(|()| self.poll_active(kb));
+                    .try_for_each(|c| handle(open, c, report))
+                    .and_then(|()| poll_active(open, report));
                 if let Err(e) = outcome {
-                    eprintln!("onionite: lost the keyboard: {e}");
-                    keyboard = None;
+                    report(Event::Lost(e.to_string()));
+                    connection = None;
                     searching_shown = false;
                 }
                 continue;
             }
-            match bus.open() {
-                Ok(Some(kb)) => match self.connect(&kb) {
-                    Ok(()) => keyboard = Some(kb),
-                    Err(e) => eprintln!("onionite: could not read the keyboard: {e}"),
+            match self.port.open() {
+                Ok(Some(keyboard)) => match self.connect(&keyboard, report) {
+                    Ok(active) => connection = Some(Connection { keyboard, active }),
+                    Err(e) => report(Event::Unreadable(e.to_string())),
                 },
                 Ok(None) if !searching_shown => {
                     searching_shown = true;
-                    self.app.update(|s, _| {
-                        s.link = Link::Searching;
-                        s.snapshot = None;
-                        crate::tray::refresh(s);
-                    });
+                    report(Event::Searching);
                 }
                 Ok(None) => {}
-                Err(e) => {
-                    let message = e.to_string();
-                    self.app.update(move |s, _| s.link = Link::Failed(message));
-                }
+                Err(e) => report(Event::Unavailable(e.to_string())),
             }
         }
     }
 
-    fn connect(&mut self, kb: &Keyboard) -> Result<(), Error> {
-        let (mut snapshot, recording) = read_all(kb)?;
+    fn connect(
+        &mut self,
+        keyboard: &P::Transport,
+        report: &mut impl FnMut(Event),
+    ) -> Result<Option<Profile>, Error> {
+        let (mut snapshot, recording) = read_all(keyboard)?;
         if !self.backed_up {
             self.backed_up = true;
             if let Some(dir) = &self.backups
                 && let Err(e) = write_backup(dir, &recording)
             {
-                eprintln!("onionite: could not write a backup: {e}");
+                report(Event::BackupFailed(e.to_string()));
             }
         }
         if let Some(target) = self.target.get()
             && snapshot.active != Some(target)
         {
-            kb.send(&Request::SelectProfile(target))?;
-            snapshot.active = kb.send(&Request::ReadActiveProfile)?.active_profile();
+            keyboard.send(&Request::SelectProfile(target))?;
+            snapshot.active = keyboard.send(&Request::ReadActiveProfile)?.active_profile();
         }
-        self.app.update(move |s, tx| {
-            s.link = Link::Connected;
-            s.snapshot = Some(snapshot);
-            crate::tray::refresh(s);
-            tx.instant();
-        });
-        Ok(())
+        let active = snapshot.active;
+        report(Event::Connected(Box::new(snapshot)));
+        Ok(active)
     }
+}
 
-    fn poll_active(&self, kb: &Keyboard) -> Result<(), Error> {
-        let active = kb.send(&Request::ReadActiveProfile)?.active_profile();
-        self.app.update_if(move |s, _| {
-            let Some(snapshot) = s.snapshot.as_mut() else {
-                return false;
-            };
-            if snapshot.active == active {
-                return false;
-            }
-            snapshot.active = active;
-            crate::tray::refresh(s);
-            true
-        });
-        Ok(())
+fn poll_active<T: Transport>(
+    connection: &mut Connection<T>,
+    report: &mut impl FnMut(Event),
+) -> Result<(), Error> {
+    let active = connection
+        .keyboard
+        .send(&Request::ReadActiveProfile)?
+        .active_profile();
+    if active != connection.active {
+        connection.active = active;
+        report(Event::ActiveProfile(active));
     }
+    Ok(())
+}
 
-    fn handle(&self, kb: &Keyboard, command: Command) -> Result<(), Error> {
-        match command {
-            Command::WriteKeymap(profile, layer, keymap) => {
-                kb.send(&Request::WriteKeymap(profile, layer, keymap.clone()))?;
-                let stored = kb.send(&Request::ReadKeymap(profile, layer))?.keymap();
-                let matches = stored.changed_slots(&keymap).is_empty();
-                self.app.update(move |s, _| {
-                    if let Some(snapshot) = s.snapshot.as_mut() {
-                        *snapshot.profile_mut(profile).keymap_mut(layer) = stored;
-                    }
-                    s.saving = if matches {
-                        Saving::Saved
-                    } else {
-                        Saving::Failed("the keyboard kept a different keymap".into())
-                    };
-                });
-            }
-            Command::WriteLighting(profile, record) => {
-                kb.send(&Request::WriteLighting(record))?;
-                let stored = kb.send(&Request::ReadLighting(profile))?.lighting_record();
-                self.app.update(move |s, _| {
-                    if let Some(snapshot) = s.snapshot.as_mut() {
-                        snapshot.profile_mut(profile).lighting = stored;
-                    }
-                    s.saving = Saving::Saved;
-                });
-            }
-            Command::Select(profile) => {
-                kb.send(&Request::SelectProfile(profile))?;
-                let active = kb.send(&Request::ReadActiveProfile)?.active_profile();
-                self.app.update(move |s, _| {
-                    if let Some(snapshot) = s.snapshot.as_mut() {
-                        snapshot.active = active;
-                    }
-                    crate::tray::refresh(s);
-                });
-            }
+fn handle<T: Transport>(
+    connection: &mut Connection<T>,
+    command: Command,
+    report: &mut impl FnMut(Event),
+) -> Result<(), Error> {
+    let keyboard = &connection.keyboard;
+    match command {
+        Command::WriteKeymap(profile, layer, keymap) => {
+            keyboard.send(&Request::WriteKeymap(profile, layer, keymap.clone()))?;
+            let stored = keyboard.send(&Request::ReadKeymap(profile, layer))?.keymap();
+            let verified = stored.changed_slots(&keymap).is_empty();
+            report(Event::KeymapStored {
+                profile,
+                layer,
+                keymap: stored,
+                verified,
+            });
         }
-        Ok(())
+        Command::WriteLighting(profile, record) => {
+            keyboard.send(&Request::WriteLighting(record))?;
+            let record = keyboard.send(&Request::ReadLighting(profile))?.lighting_record();
+            report(Event::LightingStored { profile, record });
+        }
+        Command::Select(profile) => {
+            keyboard.send(&Request::SelectProfile(profile))?;
+            let active = keyboard.send(&Request::ReadActiveProfile)?.active_profile();
+            connection.active = active;
+            report(Event::ActiveProfile(active));
+        }
     }
+    Ok(())
 }
 
 fn coalesce(first: Command, rx: &Receiver<Command>) -> Vec<Command> {
@@ -228,10 +270,10 @@ fn same_target(a: &Command, b: &Command) -> bool {
     }
 }
 
-pub fn read_all(kb: &Keyboard) -> Result<(Snapshot, Recording), Error> {
+fn read_all(keyboard: &impl Transport) -> Result<(Snapshot, Recording), Error> {
     let mut recording = Recording::default();
     for (name, request) in Recording::reads() {
-        recording.push(name, kb.send(&request)?);
+        recording.push(name, keyboard.send(&request)?);
     }
     let snapshot = Snapshot::from_recording(&recording).ok_or(Error::NotConnected)?;
     Ok((snapshot, recording))
@@ -243,4 +285,256 @@ fn write_backup(dir: &Path, recording: &Recording) -> std::io::Result<()> {
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
     std::fs::write(dir.join(format!("onionite-{stamp}.replies")), recording.to_text())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::mpsc::Receiver;
+
+    use onionite_hid::sim::SimulatedPort;
+    use onionite_protocol::{Action, Effect, Lighting, Rgb, Simulator, key_by_id};
+
+    use super::*;
+    use crate::settings::Settings;
+
+    const WAIT: Duration = Duration::from_secs(5);
+
+    fn fixture() -> Recording {
+        Recording::parse(crate::FIXTURE).unwrap_or_else(|e| panic!("fixture: {e}"))
+    }
+
+    fn fixture_snapshot() -> Snapshot {
+        Snapshot::from_recording(&fixture()).unwrap_or_else(|| panic!("the fixture holds every read"))
+    }
+
+    fn profile(n: u8) -> Profile {
+        Profile::new(n).unwrap_or_else(|| panic!("profile {n}"))
+    }
+
+    fn slot(id: &str) -> usize {
+        key_by_id(id).unwrap_or_else(|| panic!("key {id}")).slot
+    }
+
+    struct Rig {
+        port: SimulatedPort,
+        worker: Worker,
+        events: Receiver<Event>,
+    }
+
+    impl Rig {
+        fn start(target: AutoTarget, backups: Option<PathBuf>) -> Rig {
+            let simulator = Simulator::from_recording(&fixture())
+                .unwrap_or_else(|| panic!("the fixture holds every read"));
+            let port = SimulatedPort::plugged_in(simulator);
+            let (tx, events) = mpsc::channel();
+            let session_port = port.clone();
+            let worker = start(
+                move || {
+                    Ok(Session {
+                        tick: Duration::from_millis(1),
+                        ..Session::new(session_port, target, backups)
+                    })
+                },
+                move |event| {
+                    tx.send(event).ok();
+                },
+            );
+            Rig { port, worker, events }
+        }
+
+        fn connected() -> Rig {
+            let rig = Rig::start(AutoTarget::default(), None);
+            rig.connection();
+            rig
+        }
+
+        fn next(&self) -> Event {
+            self.events
+                .recv_timeout(WAIT)
+                .unwrap_or_else(|e| panic!("no event from the worker: {e}"))
+        }
+
+        fn connection(&self) -> Snapshot {
+            match self.next() {
+                Event::Connected(snapshot) => *snapshot,
+                other => panic!("expected Connected, got {other:?}"),
+            }
+        }
+
+        fn quiet_for(&self, time: Duration) -> Vec<Event> {
+            let mut events = Vec::new();
+            while let Ok(event) = self.events.recv_timeout(time) {
+                events.push(event);
+            }
+            events
+        }
+    }
+
+    fn remapped(n: u8, layer: Layer, id: &str, action: Action) -> Keymap {
+        let mut keymap = fixture_snapshot().profile(profile(n)).keymap(layer).clone();
+        assert!(keymap.set(slot(id), action));
+        keymap
+    }
+
+    #[test]
+    fn connecting_reports_what_the_keyboard_stores() {
+        let rig = Rig::start(AutoTarget::default(), None);
+        assert_eq!(rig.connection(), fixture_snapshot());
+    }
+
+    #[test]
+    fn auto_switch_selects_the_profile_of_this_computer_on_connect() {
+        let mut settings = Settings::memory();
+        settings.set_auto_switch(true);
+        let target = settings.target().get();
+        assert!(target.is_some());
+        assert_ne!(target, fixture_snapshot().active);
+        let rig = Rig::start(settings.target(), None);
+        assert_eq!(rig.connection().active, target);
+    }
+
+    #[test]
+    fn a_written_keymap_is_read_back_and_verified() {
+        let rig = Rig::connected();
+        let keymap = remapped(1, Layer::Base, "AltLeft", Action::Key(0xe3));
+        rig.worker.write_keymap(profile(1), Layer::Base, keymap.clone());
+        match rig.next() {
+            Event::KeymapStored {
+                profile: p,
+                layer: Layer::Base,
+                keymap: stored,
+                verified: true,
+            } if p == profile(1) => assert_eq!(stored, keymap),
+            other => panic!("expected a verified keymap, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_keymap_write_the_keyboard_ignores_is_reported_unverified() {
+        let rig = Rig::connected();
+        rig.port.ignore_next_write();
+        let keymap = remapped(2, Layer::Fn, "KeyQ", Action::Key(0x04));
+        rig.worker.write_keymap(profile(2), Layer::Fn, keymap);
+        match rig.next() {
+            Event::KeymapStored {
+                keymap: stored,
+                verified: false,
+                ..
+            } => assert_eq!(&stored, fixture_snapshot().profile(profile(2)).keymap(Layer::Fn)),
+            other => panic!("expected an unverified keymap, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn written_lighting_is_read_back() {
+        let rig = Rig::connected();
+        let record = fixture_snapshot().profile(profile(3)).lighting.clone();
+        let solid = Lighting {
+            effect: Effect::SOLID,
+            rainbow: false,
+            color: Rgb::new(10, 20, 30),
+            direction: None,
+            ..record.lighting()
+        };
+        rig.worker
+            .write_lighting(profile(3), record.with_lighting(&solid, 5));
+        match rig.next() {
+            Event::LightingStored { profile: p, record } if p == profile(3) => {
+                assert_eq!(record.lighting(), solid);
+            }
+            other => panic!("expected stored lighting, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn writes_to_one_keymap_queued_together_store_only_the_last() {
+        let rig = Rig::connected();
+        let last = remapped(1, Layer::Base, "AltLeft", Action::Key(0x06));
+        {
+            let _frozen = rig.port.freeze();
+            thread::sleep(Duration::from_millis(50));
+            for usage in [0x04, 0x05] {
+                let keymap = remapped(1, Layer::Base, "AltLeft", Action::Key(usage));
+                rig.worker.write_keymap(profile(1), Layer::Base, keymap);
+            }
+            rig.worker.write_keymap(profile(1), Layer::Base, last.clone());
+        }
+        let stored: Vec<Keymap> = rig
+            .quiet_for(Duration::from_millis(200))
+            .into_iter()
+            .filter_map(|event| match event {
+                Event::KeymapStored { keymap, .. } => Some(keymap),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(stored, vec![last]);
+    }
+
+    #[test]
+    fn selecting_a_profile_reports_it_active() {
+        let rig = Rig::connected();
+        rig.worker.select(profile(1));
+        assert!(matches!(rig.next(), Event::ActiveProfile(Some(p)) if p == profile(1)));
+    }
+
+    #[test]
+    fn a_profile_changed_on_the_keyboard_is_noticed() {
+        let rig = Rig::connected();
+        let mut other_program = rig.port.clone();
+        let keyboard = other_program
+            .open()
+            .ok()
+            .flatten()
+            .unwrap_or_else(|| panic!("the keyboard is plugged in"));
+        keyboard
+            .send(&Request::SelectProfile(profile(2)))
+            .unwrap_or_else(|e| panic!("select: {e}"));
+        assert!(matches!(rig.next(), Event::ActiveProfile(Some(p)) if p == profile(2)));
+    }
+
+    #[test]
+    fn an_unplugged_keyboard_is_lost_then_searched_for_then_found_again() {
+        let rig = Rig::connected();
+        rig.port.unplug();
+        assert!(matches!(rig.next(), Event::Lost(_)));
+        assert!(matches!(rig.next(), Event::Searching));
+        rig.port.plug_in();
+        assert_eq!(rig.connection(), fixture_snapshot());
+    }
+
+    fn take_backups(dir: &Path) -> Vec<Vec<String>> {
+        let Ok(entries) = std::fs::read_dir(dir) else {
+            return Vec::new();
+        };
+        entries
+            .flatten()
+            .map(|entry| {
+                let text = std::fs::read_to_string(entry.path()).unwrap_or_default();
+                std::fs::remove_file(entry.path()).ok();
+                sorted_lines(&text)
+            })
+            .collect()
+    }
+
+    fn sorted_lines(text: &str) -> Vec<String> {
+        let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
+        lines.sort();
+        lines
+    }
+
+    #[test]
+    fn only_the_first_connection_writes_a_backup() {
+        let dir = std::env::temp_dir().join(format!("onionite-backup-test-{}", std::process::id()));
+        let rig = Rig::start(AutoTarget::default(), Some(dir.clone()));
+        rig.connection();
+        assert_eq!(take_backups(&dir), vec![sorted_lines(crate::FIXTURE)]);
+        rig.port.unplug();
+        assert!(matches!(rig.next(), Event::Lost(_)));
+        assert!(matches!(rig.next(), Event::Searching));
+        rig.port.plug_in();
+        rig.connection();
+        let later = take_backups(&dir);
+        std::fs::remove_dir_all(&dir).ok();
+        assert_eq!(later, Vec::<Vec<String>>::new());
+    }
 }

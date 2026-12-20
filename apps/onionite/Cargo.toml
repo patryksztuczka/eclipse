@@ -11,5 +11,8 @@ onionite-hid.workspace = true
 rune.workspace = true
 rune-kit.workspace = true
 
+[dev-dependencies]
+onionite-hid = { workspace = true, features = ["sim"] }
+
 [lints]
 workspace = true
