@@ -12,6 +12,7 @@ mod reply;
 mod request;
 mod simulator;
 mod snap_tap;
+mod timing;
 mod usage;
 
 pub use action::{Action, ConsumerCode, FirmwareCode, Mods, MouseButton, ProfileCycle};
