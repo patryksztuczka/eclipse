@@ -6,7 +6,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use eclipse_hid::{Bus, Error, Port, Transport};
 use eclipse_protocol::{
     ColourSlot, Keymap, Layer, Macro, MacroId, PerKeyChunk, PerKeyColours, Profile, ProfileSettings,
-    Recording, RepeatModes, Request, SnapTap, Timing,
+    Recording, RepeatModes, Reply, Request, SnapTap, Timing,
 };
 use rune::AppHandle;
 
@@ -18,6 +18,7 @@ const TICK: Duration = Duration::from_millis(700);
 #[derive(Debug)]
 enum Command {
     Write(Write),
+    ReadPerKeyColours(Profile, ColourSlot),
 }
 
 #[derive(Debug)]
@@ -94,6 +95,11 @@ pub enum Event {
         settings: ProfileSettings,
         verified: bool,
     },
+    PerKeyColours {
+        profile: Profile,
+        slot: ColourSlot,
+        colours: Result<PerKeyColours, String>,
+    },
 }
 
 impl Event {
@@ -125,6 +131,14 @@ impl Event {
                 "Profile {} kept different lighting than the one written",
                 profile.number()
             )),
+            Event::PerKeyColours {
+                profile,
+                colours: Err(reason),
+                ..
+            } => Some(format!(
+                "Could not read the per-key colours of profile {}: {reason}",
+                profile.number()
+            )),
             _ => None,
         }
     }
@@ -138,6 +152,10 @@ pub struct Worker {
 impl Worker {
     pub fn write(&self, write: Write) {
         self.send(Command::Write(write));
+    }
+
+    pub fn read_per_key_colours(&self, profile: Profile, slot: ColourSlot) {
+        self.send(Command::ReadPerKeyColours(profile, slot));
     }
 
     fn send(&self, command: Command) {
@@ -155,6 +173,7 @@ pub fn spawn(app: AppHandle<State>, target: AutoTarget, backups: Option<PathBuf>
         app.update(move |s, tx| {
             let connected = matches!(event, Event::Connected(_));
             s.apply(event);
+            s.read_per_key_colours();
             crate::tray::refresh(s);
             if connected {
                 tx.instant();
@@ -323,7 +342,26 @@ fn handle<T: Transport>(
             }
             read_back(connection, write, report)
         }
+        Command::ReadPerKeyColours(profile, slot) => {
+            let colours = read_per_key_colours(&connection.keyboard, profile, slot);
+            report(Event::PerKeyColours {
+                profile,
+                slot,
+                colours: colours.map_err(|e| e.to_string()),
+            });
+            Ok(())
+        }
     }
+}
+
+fn read_per_key_colours(
+    keyboard: &impl Transport,
+    profile: Profile,
+    slot: ColourSlot,
+) -> Result<PerKeyColours, Error> {
+    let first = keyboard.send(&Request::ReadPerKeyColours(profile, slot, PerKeyChunk::First))?;
+    let second = keyboard.send(&Request::ReadPerKeyColours(profile, slot, PerKeyChunk::Second))?;
+    Ok(Reply::per_key_colours(&first, &second))
 }
 
 fn read_back<T: Transport>(
@@ -415,12 +453,12 @@ mod tests {
 
     use eclipse_hid::sim::SimulatedPort;
     use eclipse_protocol::{
-        Action, ColourSlot, Effect, Lighting, MODELS, Macro, MacroEvent, MacroId, MacroKey, Model,
-        PerKeyChunk, PerKeyColours, RepeatMode, RepeatModes, Reply, Rgb, SLOTS, Simulator, SnapTap,
-        SnapTapPair, Timing, key_by_id, usage_by_id,
+        Action, Effect, Lighting, MODELS, MacroEvent, MacroKey, Model, RepeatMode, Rgb, SLOTS, Simulator,
+        SnapTapPair, key_by_id, usage_by_id,
     };
 
     use super::*;
+    use crate::model::{PerKey, Tab};
     use crate::settings::Settings;
 
     const WAIT: Duration = Duration::from_secs(5);
@@ -735,6 +773,56 @@ mod tests {
             keyboard.send(&write).unwrap_or_else(|e| panic!("write: {e}"));
         }
         assert_eq!(stored_colours(&rig, 1, first_colour_slot()), space_in_red());
+    }
+
+    fn per_key_profile(n: u8, colour: ColourSlot) -> Snapshot {
+        let mut snapshot = fixture_snapshot();
+        let settings = snapshot.profile(profile(n)).settings.with_per_key(colour);
+        snapshot.profile_mut(profile(n)).settings = settings;
+        snapshot
+    }
+
+    #[test]
+    fn per_key_colours_shown_on_the_lighting_tab_are_read_once_and_reach_the_state() {
+        let rig = Rig::connected();
+        let colour = ColourSlot::ALL[2];
+        let keyboard = simulated(&rig);
+        for chunk in PerKeyChunk::ALL {
+            let write = Request::WritePerKeyColours(profile(2), colour, chunk, Box::new(space_in_red()));
+            keyboard.send(&write).unwrap_or_else(|e| panic!("write: {e}"));
+        }
+        let mut s = State::new(Settings::memory());
+        s.worker = Some(rig.worker.clone());
+        s.apply(Event::Connected(Box::new(per_key_profile(2, colour))));
+        s.editing = profile(2);
+        s.read_per_key_colours();
+        assert!(s.per_key.is_empty(), "the Keys tab shows no colours");
+
+        s.tab = Tab::Lighting;
+        s.read_per_key_colours();
+        s.read_per_key_colours();
+        assert_eq!(s.per_key.get(&(profile(2), colour)), Some(&PerKey::Reading));
+        let event = rig.next();
+        assert!(rig.quiet_for(Duration::from_millis(50)).is_empty());
+        s.apply(event);
+
+        assert_eq!(
+            s.per_key.get(&(profile(2), colour)),
+            Some(&PerKey::Read(Box::new(space_in_red())))
+        );
+    }
+
+    #[test]
+    fn an_unchecked_model_still_reads_per_key_colours() {
+        let rig = Rig::start_as(UNCHECKED, AutoTarget::default(), None);
+        rig.connection();
+        rig.worker.read_per_key_colours(profile(1), first_colour_slot());
+        match rig.next() {
+            Event::PerKeyColours {
+                colours: Ok(colours), ..
+            } => assert_eq!(colours, PerKeyColours::default()),
+            other => panic!("expected per-key colours, got {other:?}"),
+        }
     }
 
     #[test]

@@ -15,6 +15,7 @@ pub const ROOT: &str = "window";
 pub fn press(f: impl Fn(&mut State) + 'static) -> impl Fn(&mut State, &mut Tx) + 'static {
     move |s: &mut State, tx: &mut Tx| {
         f(s);
+        s.read_per_key_colours();
         tx.focus(ROOT, false);
     }
 }

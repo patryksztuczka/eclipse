@@ -1,8 +1,9 @@
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use eclipse_protocol::{
-    Action, Keymap, Layer, Layout, Model, Profile, ProfileSettings, Recording, Request, Timing,
-    factory_keymap,
+    Action, ColourSlot, Keymap, Layer, Layout, Model, PerKeyColours, Profile, ProfileSettings, Recording,
+    Request, Timing, factory_keymap,
 };
 use rune::{AppHandle, Tray};
 
@@ -187,6 +188,13 @@ impl Group {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+pub enum PerKey {
+    Reading,
+    Read(Box<PerKeyColours>),
+    Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Saving {
     Idle,
     Writing,
@@ -204,6 +212,7 @@ pub struct State {
     pub group: Group,
     pub saving: Saving,
     pub notice: Option<String>,
+    pub per_key: BTreeMap<(Profile, ColourSlot), PerKey>,
     pub tester: Tester,
     pub settings: Settings,
     pub worker: Option<Worker>,
@@ -237,6 +246,7 @@ impl State {
             group: Group::Modifiers,
             saving: Saving::Idle,
             notice: None,
+            per_key: BTreeMap::new(),
             tester: Tester::default(),
             settings,
             worker: None,
@@ -325,18 +335,41 @@ impl State {
         }
     }
 
+    pub fn colour_slot(&self) -> Option<ColourSlot> {
+        self.snapshot
+            .as_ref()
+            .and_then(|s| s.profile(self.editing).settings.colour_slot())
+    }
+
+    pub fn read_per_key_colours(&mut self) {
+        if self.tab != Tab::Lighting {
+            return;
+        }
+        let (Some(slot), Some(worker)) = (self.colour_slot(), &self.worker) else {
+            return;
+        };
+        let profile = self.editing;
+        if self.per_key.contains_key(&(profile, slot)) {
+            return;
+        }
+        worker.read_per_key_colours(profile, slot);
+        self.per_key.insert((profile, slot), PerKey::Reading);
+    }
+
     pub fn apply(&mut self, event: Event) {
         let problem = event.problem();
         match event {
             Event::Searching => {
                 self.link = Link::Searching;
                 self.snapshot = None;
+                self.per_key.clear();
             }
             Event::Unavailable(reason) => self.link = Link::Failed(reason),
             Event::Connected(snapshot) => {
                 self.link = Link::Connected;
                 self.snapshot = Some(*snapshot);
                 self.notice = None;
+                self.per_key.clear();
             }
             Event::Unreadable(_) | Event::Lost(_) | Event::BackupFailed(_) => self.notice = problem,
             Event::WriteRefused(_) => self.saving = problem.map_or(Saving::Idle, Saving::Failed),
@@ -364,6 +397,17 @@ impl State {
                 }
                 self.saving = problem.map_or(Saving::Saved, Saving::Failed);
             }
+            Event::PerKeyColours {
+                profile,
+                slot,
+                colours,
+            } => {
+                let read = match colours {
+                    Ok(colours) => PerKey::Read(Box::new(colours)),
+                    Err(reason) => PerKey::Failed(reason),
+                };
+                self.per_key.insert((profile, slot), read);
+            }
         }
     }
 
@@ -374,7 +418,7 @@ impl State {
 
 #[cfg(test)]
 mod tests {
-    use eclipse_protocol::Action;
+    use eclipse_protocol::{Action, ColourSlot};
 
     use super::*;
 
@@ -432,6 +476,24 @@ mod tests {
         s.select_profile(FIRST_PROFILE);
         assert_eq!(s.snapshot.as_ref(), Some(&unchecked));
         assert_eq!(s.saving, Saving::Idle);
+    }
+
+    #[test]
+    fn a_failed_per_key_read_is_kept_until_the_keyboard_connects_again() {
+        let mut s = state();
+        s.apply(Event::Connected(fixture_snapshot()));
+        let colour = ColourSlot::ALL[0];
+        s.apply(Event::PerKeyColours {
+            profile: FIRST_PROFILE,
+            slot: colour,
+            colours: Err("the keyboard answered command 0x8a for [1, 1, 2]".into()),
+        });
+        assert!(matches!(
+            s.per_key.get(&(FIRST_PROFILE, colour)),
+            Some(PerKey::Failed(_))
+        ));
+        s.apply(Event::Connected(fixture_snapshot()));
+        assert!(s.per_key.is_empty());
     }
 
     #[test]
