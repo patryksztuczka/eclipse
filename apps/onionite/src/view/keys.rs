@@ -1,5 +1,5 @@
 use onionite_protocol::{Action, Layer, key_in_slot};
-use rune::{El, col, row, text};
+use rune::{El, col, el, row, text};
 
 use crate::labels;
 use crate::model::{Group, State};
@@ -139,6 +139,10 @@ fn inspector(s: &State, p: Palette) -> El {
                     .color(p.faint)
             }),
     )
+    .child(match current.and_then(labels::note) {
+        Some(note) => text(note).key("note").font(BODY).color(p.warn).wrap(),
+        None => el().key("note").size(0.0, 0.0),
+    })
     .child(
         row()
             .key("groups")
@@ -195,6 +199,16 @@ fn choice_label(action: Action) -> String {
     }
 }
 
+fn landed_on(s: &State, code: &str) -> String {
+    keyboard::sent_by(s, code)
+        .iter()
+        .rev()
+        .filter_map(|slot| key_in_slot(*slot))
+        .map(|key| keyboard::physical_label(key.id))
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
 fn tester(s: &State, p: Palette) -> El {
     let strokes = &s.tester.strokes;
     widgets::card("tester", p)
@@ -203,14 +217,29 @@ fn tester(s: &State, p: Palette) -> El {
                 .key("head")
                 .w_full()
                 .items_center()
+                .gap(8.0)
                 .child(widgets::overline("Live test", p))
+                .child(if s.tester.listening {
+                    widgets::badge("listening", "Listening", p.good, p)
+                } else {
+                    widgets::badge("paused", "Paused", p.warn, p)
+                })
                 .child(row().key("spacer").grow(1.0))
                 .child(widgets::button("clear", "Clear", false, p, |s: &mut State| {
                     s.tester.clear()
                 })),
         )
+        .child(if !s.tester.listening {
+            text("Another app has the keyboard. Click anywhere in this window to test keys here.")
+                .key("paused-hint")
+                .font(BODY)
+                .color(p.warn)
+                .wrap()
+        } else {
+            el().key("paused-hint").size(0.0, 0.0)
+        })
         .child(if strokes.is_empty() {
-            text("Type anything. Each key shows what this computer receives, including Polish letters.")
+            text("Type anything. Each line shows what this computer receives and which key sent it. Fn never reaches the computer, so it lights up only together with a key from the Fn layer.")
                 .key("empty")
                 .font(BODY)
                 .color(p.muted)
@@ -238,6 +267,14 @@ fn tester(s: &State, p: Palette) -> El {
                                 .font(STRONG)
                                 .color(p.text)
                                 .w(28.0),
+                        )
+                        .child(
+                            text(landed_on(s, &stroke.code))
+                                .key("key")
+                                .font(STRONG)
+                                .color(p.text)
+                                .w(110.0)
+                                .truncate(),
                         )
                         .child(
                             text(stroke.code.clone())

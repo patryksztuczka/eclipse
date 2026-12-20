@@ -1,8 +1,9 @@
-use onionite_protocol::{Action, KEYS, Layer, key_by_id, usage_by_id};
+use onionite_protocol::{KEYS, Layer, key_by_id, usage_by_id};
 use rune::{El, TextStyle, el, text};
 
 use crate::labels;
 use crate::model::State;
+use crate::tester;
 use crate::theme::Palette;
 
 pub const UNIT: f32 = 52.0;
@@ -145,23 +146,19 @@ pub fn height() -> f32 {
 }
 
 pub fn held_slots(s: &State) -> Vec<usize> {
+    s.tester.held.iter().flat_map(|code| sent_by(s, code)).collect()
+}
+
+pub fn sent_by(s: &State, code: &str) -> Vec<usize> {
     let active = s
         .snapshot
         .as_ref()
-        .and_then(|snap| snap.active.map(|a| snap.profile(a).keymap(Layer::Base)));
-    s.tester
-        .held
-        .iter()
-        .filter_map(|code| {
-            let usage = usage_by_id(code)?;
-            let mapped = active.and_then(|keymap| {
-                KEYS.iter()
-                    .find(|k| keymap.action(k.slot) == Some(Action::Key(usage.code)))
-                    .map(|k| k.slot)
-            });
-            mapped.or_else(|| key_by_id(code).map(|k| k.slot))
-        })
-        .collect()
+        .and_then(|snap| snap.active.map(|a| snap.profile(a)));
+    tester::locate(
+        &tester::names(code),
+        active.map(|p| p.keymap(Layer::Base)),
+        active.map(|p| p.keymap(Layer::Fn)),
+    )
 }
 
 pub fn view(s: &State, p: Palette) -> El {
@@ -203,7 +200,10 @@ fn keycap(s: &State, p: Palette, cap: Cap, slot: usize, held: bool, connected: b
         .role("button")
         .label(format!("{}: {name}", physical_label(cap.id)))
         .checked(selected)
-        .help(name)
+        .help(match action.and_then(labels::note) {
+            Some(note) => format!("{name}. {note}"),
+            None => name,
+        })
         .on_press(crate::view::widgets::press(move |s: &mut State| {
             s.selected = if s.selected == Some(slot) {
                 None

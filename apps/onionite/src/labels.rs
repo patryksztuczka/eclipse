@@ -127,6 +127,24 @@ pub fn describe(action: Action) -> String {
     }
 }
 
+pub fn note(action: Action) -> Option<&'static str> {
+    Some(match action {
+        Action::Firmware(FirmwareCode::FN) => {
+            "The keyboard handles Fn itself and never tells the computer, so the live test cannot see it on its own."
+        }
+        Action::Firmware(FirmwareCode::MAC_MODE) => {
+            "Puts the keyboard in its Mac mode, which swaps ⌘ and ⌥ inside the keyboard where this app cannot see it. Keep the keyboard in Windows mode and use a profile with the Mac layout instead."
+        }
+        Action::Firmware(FirmwareCode::WINDOWS_MODE) => {
+            "Puts the keyboard back in its Windows mode, the mode Onionite's layouts assume."
+        }
+        Action::Raw { kind: 11, .. } => {
+            "Fn + 1, 2, 3 and 4 carry this from the factory. It does not switch profiles on this keyboard."
+        }
+        _ => return None,
+    })
+}
+
 pub fn choices(group: Group) -> Vec<Action> {
     let keys = |range: std::ops::RangeInclusive<u8>| {
         USAGES

@@ -36,11 +36,13 @@ fn headless() -> bool {
 }
 
 fn init() -> State {
-    State::new(if headless() {
+    let mut s = State::new(if headless() {
         Settings::memory()
     } else {
         Settings::load()
-    })
+    });
+    s.tester.listening = headless();
+    s
 }
 
 fn on_key(_: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
@@ -52,7 +54,8 @@ fn on_key(_: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
     true
 }
 
-fn focus_the_tester(_: &mut State, focused: bool, tx: &mut Tx) {
+fn focus_the_tester(s: &mut State, focused: bool, tx: &mut Tx) {
+    s.tester.listening = focused;
     if focused {
         tx.focus(view::widgets::ROOT, false);
     }
@@ -122,7 +125,8 @@ fn main() {
         ..AppSpec::new("Onionite", (1120.0, 860.0), init, view::view)
     };
     let mut app = App::new(spec).keep_running().on_focus(focus_the_tester);
-    if std::env::args().any(|a| a == "--background") {
+    let background = std::env::args().any(|a| a == "--background");
+    if background {
         app = app.windowless();
     }
     if !headless() {
@@ -139,6 +143,9 @@ fn main() {
             ));
             tray::refresh(s);
         });
+        if !background {
+            handle.open();
+        }
     }
     app.run();
 }
