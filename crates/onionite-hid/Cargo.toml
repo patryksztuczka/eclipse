@@ -9,5 +9,8 @@ publish.workspace = true
 onionite-protocol.workspace = true
 hidapi.workspace = true
 
+[features]
+sim = []
+
 [lints]
 workspace = true

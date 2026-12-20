@@ -38,6 +38,16 @@ impl From<HidError> for Error {
     }
 }
 
+pub trait Transport {
+    fn send(&self, request: &Request) -> Result<Reply, Error>;
+}
+
+pub trait Port {
+    type Transport: Transport;
+
+    fn open(&mut self) -> Result<Option<Self::Transport>, Error>;
+}
+
 pub struct Bus {
     api: HidApi,
 }
@@ -52,19 +62,20 @@ impl Bus {
     pub fn new() -> Result<Bus, Error> {
         Ok(Bus { api: HidApi::new()? })
     }
+}
 
-    pub fn config_path(&mut self) -> Result<Option<CString>, Error> {
+impl Port for Bus {
+    type Transport = Keyboard;
+
+    fn open(&mut self) -> Result<Option<Keyboard>, Error> {
         self.api.reset_devices()?;
         self.api.add_devices(VENDOR_ID, PRODUCT_ID)?;
-        Ok(self
+        let Some(path) = self
             .api
             .device_list()
             .find(|d| d.usage_page() == CONFIG_USAGE_PAGE)
-            .map(|d| d.path().to_owned()))
-    }
-
-    pub fn open(&mut self) -> Result<Option<Keyboard>, Error> {
-        let Some(path) = self.config_path()? else {
+            .map(|d| d.path().to_owned())
+        else {
             return Ok(None);
         };
         let device = self.api.open_path(&path)?;
@@ -85,12 +96,8 @@ impl fmt::Debug for Keyboard {
     }
 }
 
-impl Keyboard {
-    pub fn path(&self) -> &CString {
-        &self.path
-    }
-
-    pub fn send(&self, request: &Request) -> Result<Reply, Error> {
+impl Transport for Keyboard {
+    fn send(&self, request: &Request) -> Result<Reply, Error> {
         let mut report = [0u8; REPORT_LEN];
         report[0] = REPORT_ID;
         report[1..].copy_from_slice(&request.encode());
@@ -110,3 +117,6 @@ impl Keyboard {
         Err(last.map_or(Error::NotConnected, Error::Reply))
     }
 }
+
+#[cfg(feature = "sim")]
+pub mod sim;

@@ -1,6 +1,6 @@
 use std::process::ExitCode;
 
-use onionite_hid::Bus;
+use onionite_hid::{Bus, Port, Transport};
 use onionite_protocol::{KEYS, Layer, Profile, Request};
 
 #[allow(clippy::print_stdout)]

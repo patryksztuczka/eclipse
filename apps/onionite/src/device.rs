@@ -3,7 +3,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use onionite_hid::{Bus, Error, Keyboard};
+use onionite_hid::{Bus, Error, Keyboard, Port, Transport};
 use onionite_protocol::{Keymap, Layer, LightingRecord, Profile, Recording, Request};
 use rune::AppHandle;
 
