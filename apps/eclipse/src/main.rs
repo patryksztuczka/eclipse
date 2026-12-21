@@ -8,6 +8,14 @@ mod settings;
 mod tester;
 mod theme;
 mod tray;
+#[cfg_attr(
+    not(target_os = "macos"),
+    allow(
+        dead_code,
+        reason = "updates install only on macOS; other builds keep the states the Settings view and the menu read"
+    )
+)]
+mod updater;
 mod view;
 
 use eclipse_protocol::{ColourSlot, KEYS, Layer, MODELS, PerKeyColours, Recording, Rgb, key_by_id};
@@ -222,7 +230,7 @@ fn scene_unavailable(s: &mut State) {
 
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 11] = [
+const SCENES: [Scene; 12] = [
     ("keys", scene_keys),
     ("live-test", scene_live_test),
     ("key-search", scene_key_search),
@@ -231,12 +239,19 @@ const SCENES: [Scene; 11] = [
     ("per-key", scene_per_key),
     ("profile", scene_profile),
     ("settings", scene_settings),
+    ("update-ready", scene_update_ready),
     ("unchecked", scene_unchecked),
     ("searching", scene_searching),
     ("unavailable", scene_unavailable),
 ];
 
+fn scene_update_ready(s: &mut State) {
+    scene_settings(s);
+    s.updater = updater::Updater::showing(updater::Update::Ready("0.2.0".to_owned()));
+}
+
 fn main() {
+    updater::intercept();
     let spec = AppSpec {
         scenes: &SCENES,
         on_key: Some(on_key),
@@ -261,6 +276,7 @@ fn main() {
         handle.update(move |s, _| {
             s.tray = slot;
             s.app = Some(worker_app.clone());
+            s.updater = updater::Updater::start(worker_app.clone());
             s.worker = Some(device::spawn(
                 worker_app,
                 s.settings.target(),

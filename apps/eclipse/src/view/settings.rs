@@ -1,8 +1,9 @@
-use rune::{El, col, text};
+use rune::{El, col, row, text};
 
 use crate::model::State;
 use crate::settings::Role;
 use crate::theme::Palette;
+use crate::updater::{Update, VERSION};
 use crate::view::widgets::{self, BODY, SMALL, TITLE};
 
 pub fn view(s: &State, p: Palette) -> El {
@@ -82,6 +83,14 @@ pub fn view(s: &State, p: Palette) -> El {
                 .color(p.faint)
                 .wrap(),
             )
+            .child(widgets::overline("Eclipse", p))
+            .child(widgets::setting(
+                "update",
+                &format!("Version {VERSION}"),
+                &update_detail(s.updater.status()),
+                update_control(s.updater.status(), p),
+                p,
+            ))
             .child(col().key("actions").w_full().items_end().child(widgets::button(
                 "done",
                 "Done",
@@ -105,5 +114,48 @@ fn keyboard(s: &State) -> String {
             )
         }
         None => "No keyboard connected.".to_owned(),
+    }
+}
+
+fn update_detail(update: &Update) -> String {
+    match update {
+        Update::Off => "Updates install only in Eclipse from the disk image.".to_owned(),
+        Update::Idle => "Eclipse looks for a new version when it starts and every six hours.".to_owned(),
+        Update::Checking => "Looking for a new version…".to_owned(),
+        Update::UpToDate => "This is the latest version.".to_owned(),
+        Update::Downloading {
+            version,
+            percent: Some(percent),
+        } => format!("Downloading Eclipse {version}… {percent}%"),
+        Update::Downloading { version, .. } => format!("Downloading Eclipse {version}…"),
+        Update::Ready(version) => {
+            format!("Eclipse {version} is downloaded and checked. Restart to use it.")
+        }
+        Update::Manual(version) => format!(
+            "Eclipse {version} is out. Eclipse cannot replace itself where it is now, so download it and drag it to Applications."
+        ),
+        Update::Installing(version) => format!("Installing Eclipse {version}…"),
+        Update::Failed(why) => format!("The update failed: {why}"),
+    }
+}
+
+fn update_control(update: &Update, p: Palette) -> El {
+    match update {
+        Update::Ready(_) => {
+            widgets::button("update-button", "Restart to update", true, p, |s: &mut State| {
+                s.install_update()
+            })
+        }
+        Update::Manual(_) => widgets::button("update-button", "Download", true, p, |s: &mut State| {
+            s.install_update()
+        }),
+        Update::Idle | Update::UpToDate | Update::Failed(_) => {
+            widgets::button("update-button", "Check for updates", false, p, |s: &mut State| {
+                s.check_for_updates()
+            })
+        }
+        Update::Off | Update::Checking | Update::Downloading { .. } | Update::Installing(_) => {
+            row().key("update-button")
+        }
     }
 }

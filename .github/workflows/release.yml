@@ -64,6 +64,7 @@ jobs:
           ECLIPSE_NOTARY_KEY: ${{ runner.temp }}/notary.p8
           ECLIPSE_NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
           ECLIPSE_NOTARY_ISSUER: ${{ secrets.NOTARY_ISSUER_ID }}
+          ECLIPSE_UPDATE_KEY: ${{ secrets.ECLIPSE_UPDATE_KEY }}
         run: cargo xtask release
 
       - name: Publish the GitHub release
@@ -72,9 +73,12 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" \
             target/bundle/Eclipse-*.dmg target/bundle/Eclipse-*.dmg.sha256 \
+            target/bundle/Eclipse-*.zip target/bundle/latest.json \
             --title "Eclipse ${GITHUB_REF_NAME#v}" \
             --generate-notes \
-            --verify-tag
+            --verify-tag \
+            --draft
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest
 
       - name: Remove the keychain and the API key
         if: always()

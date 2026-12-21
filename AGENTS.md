@@ -33,9 +33,10 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 | `cargo xtask setup` | installs the `commit-msg` and `pre-push` Git hooks |
 | `cargo xtask bundle` | macOS: a release build packed as `target/bundle/Eclipse.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
 | `cargo xtask release` | macOS: a universal `Eclipse-<version>.dmg`, signed with Developer ID, notarized and stapled ([docs/operations/release.md](docs/operations/release.md)). The tag workflow runs it; locally it needs the certificate and the notary profile |
+| `cargo xtask update-key <file>` | makes a new update signing key: the secret to `<file>`, the public half to `apps/eclipse/update-key.pub`. Only when replacing a lost or leaked key ([root ADR 0005](docs/internals/system/adr/0005-update-in-place-from-signed-github-releases.md)) |
 | `cargo run -p eclipse -- --tree target/tree.json --scene keys` | writes the accessibility tree of a scene to `target/tree.json`, for checking keys, labels and roles |
 
-The scenes are `keys`, `live-test`, `key-search`, `fn-layer`, `lighting`, `per-key`, `profile`, `settings`, `unchecked`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
+The scenes are `keys`, `live-test`, `key-search`, `fn-layer`, `lighting`, `per-key`, `profile`, `settings`, `update-ready`, `unchecked`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
 
 ## Where things go
 
@@ -49,6 +50,7 @@ The scenes are `keys`, `live-test`, `key-search`, `fn-layer`, `lighting`, `per-k
 | a preset keymap change | `apps/eclipse/src/presets.rs` |
 | a setting kept on this computer | `apps/eclipse/src/settings.rs`, stored with `rune::prefs` |
 | the menu bar icon and menu | `apps/eclipse/src/tray.rs` |
+| finding, downloading and installing a new version of Eclipse | `apps/eclipse/src/updater.rs`; the signed manifest in `xtask/src/update.rs` |
 | starting at login | `apps/eclipse/src/login.rs`, and the bundle in `xtask` |
 | a UI state worth a picture | a scene in `apps/eclipse/src/main.rs` and its name in `xtask/src/main.rs` |
 | a repository task | a subcommand in `xtask/src/main.rs` |

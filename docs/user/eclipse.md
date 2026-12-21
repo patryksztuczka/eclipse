@@ -6,6 +6,12 @@ Eclipse sets up a Dark Project keyboard over its USB cable. Everything you chang
 
 Download `Eclipse-<version>.dmg` from the project's GitHub Releases, open it and drag Eclipse to Applications. It runs on macOS 13 or later, on Apple silicon and Intel Macs. Open it from Applications; the first time, macOS asks whether to open an app downloaded from the internet.
 
+## Updates
+
+Eclipse looks for a new version when it starts and every six hours after that, downloads it and checks that it comes from this project. **Settings** shows the version you run. When a new one is ready, **Restart to update** there or in the menu bar icon's menu installs it and starts Eclipse again. If Eclipse was opened at login, the new version starts in the menu bar without a window, as at login. **Check for updates** looks right away.
+
+If Eclipse cannot replace itself, for example when you opened it straight from the disk image, it offers **Download** instead: open the new disk image and drag Eclipse to Applications again.
+
 ## Which keyboards it writes to
 
 Eclipse recognises the Dark Project keyboards that the vendor's own panel drives: Onionite, Violet, Midnight, Daylight, Bushido, Celestial, Delta and Fuji.

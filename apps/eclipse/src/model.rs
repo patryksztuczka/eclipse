@@ -11,6 +11,7 @@ use crate::device::{Event, Worker, Write};
 use crate::presets;
 use crate::settings::{Role, Settings};
 use crate::tester::Tester;
+use crate::updater::{Update, Updater};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Link {
@@ -227,6 +228,7 @@ pub struct State {
     pub worker: Option<Worker>,
     pub app: Option<AppHandle<State>>,
     pub tray: Arc<Mutex<Option<Tray>>>,
+    pub updater: Updater,
 }
 
 impl std::fmt::Debug for State {
@@ -266,6 +268,7 @@ impl State {
             worker: None,
             app: None,
             tray: Arc::new(Mutex::new(None)),
+            updater: Updater::showing(Update::Off),
         }
     }
 
@@ -413,6 +416,15 @@ impl State {
 
     pub fn clear_search(&mut self) {
         self.search.replace_text_recorded("");
+    }
+
+    pub fn check_for_updates(&mut self) {
+        self.updater.check();
+        crate::tray::refresh(self);
+    }
+
+    pub fn install_update(&mut self) {
+        self.updater.install();
     }
 
     pub fn open_settings(&mut self) {

@@ -5,6 +5,7 @@ use rune::{AppHandle, Tray, TrayEvent, TrayIcon, TrayItem, TraySpec};
 
 use crate::model::{Link, State};
 use crate::settings::APP_ID;
+use crate::updater::Update;
 
 pub type Slot = Arc<Mutex<Option<Tray>>>;
 
@@ -12,13 +13,15 @@ pub fn install(app: AppHandle<State>) -> Slot {
     let slot: Slot = Arc::new(Mutex::new(None));
     let spec = TraySpec::new(APP_ID, "Eclipse", icon())
         .tooltip("Eclipse")
-        .menu(menu(None, &[], false));
+        .menu(menu(None, &[], false, &Update::Off));
     let on_event = move |event: TrayEvent| match event {
         TrayEvent::Activate { token: Some(token) } => app.activate(token),
         TrayEvent::Activate { token: None } => app.open(),
         TrayEvent::Menu(id) => match id.as_str() {
             "open" => app.open(),
             "quit" => app.quit(),
+            "check-update" => app.update(|s, _| s.check_for_updates()),
+            "install-update" => app.update(|s, _| s.install_update()),
             other => {
                 if let Some(profile) = other
                     .strip_prefix("profile-")
@@ -52,14 +55,19 @@ pub fn refresh(s: &State) {
         .collect();
     let connected = s.link == Link::Connected && s.snapshot.is_some();
     let active = s.active();
-    tray.set_menu(menu(active, &profiles, connected));
+    tray.set_menu(menu(active, &profiles, connected, s.updater.status()));
     tray.set_tooltip(match active {
         Some(profile) if connected => format!("Eclipse · {}", s.settings.profile_name(profile)),
         _ => "Eclipse · keyboard not connected".to_owned(),
     });
 }
 
-fn menu(active: Option<Profile>, profiles: &[(Profile, String)], connected: bool) -> Vec<TrayItem> {
+fn menu(
+    active: Option<Profile>,
+    profiles: &[(Profile, String)],
+    connected: bool,
+    update: &Update,
+) -> Vec<TrayItem> {
     let mut items = vec![TrayItem::action("open", "Open Eclipse…"), TrayItem::Separator];
     if connected {
         for (profile, name) in profiles {
@@ -73,8 +81,28 @@ fn menu(active: Option<Profile>, profiles: &[(Profile, String)], connected: bool
         items.push(TrayItem::action("searching", "Keyboard not connected"));
     }
     items.push(TrayItem::Separator);
+    if let Some(item) = update_item(update) {
+        items.push(item);
+    }
     items.push(TrayItem::action("quit", "Quit Eclipse"));
     items
+}
+
+fn update_item(update: &Update) -> Option<TrayItem> {
+    Some(match update {
+        Update::Off => return None,
+        Update::Ready(version) => {
+            TrayItem::action("install-update", format!("Restart to Update to {version}"))
+        }
+        Update::Manual(version) => TrayItem::action("install-update", format!("Download Eclipse {version}…")),
+        Update::Checking => TrayItem::action("check-update", "Checking for Updates…").enabled(false),
+        Update::Downloading { .. } | Update::Installing(_) => {
+            TrayItem::action("check-update", "Updating Eclipse…").enabled(false)
+        }
+        Update::Idle | Update::UpToDate | Update::Failed(_) => {
+            TrayItem::action("check-update", "Check for Updates…")
+        }
+    })
 }
 
 fn icon() -> TrayIcon {

@@ -1,7 +1,9 @@
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const SCENES: [&str; 11] = [
+mod update;
+
+const SCENES: [&str; 12] = [
     "keys",
     "live-test",
     "key-search",
@@ -10,6 +12,7 @@ const SCENES: [&str; 11] = [
     "per-key",
     "profile",
     "settings",
+    "update-ready",
     "unchecked",
     "searching",
     "unavailable",
@@ -25,7 +28,14 @@ fn main() -> ExitCode {
         Some("snap") => snap(&root),
         Some("bundle") => bundle(&root),
         Some("release") => release(&root),
-        _ => Err("usage: cargo xtask <verify | comments | setup | snap | bundle | release>".to_owned()),
+        Some("update-key") => match args.get(1) {
+            Some(out) => update::new_key(&root, Path::new(out)),
+            None => Err("usage: cargo xtask update-key <file for the secret key>".to_owned()),
+        },
+        _ => Err(
+            "usage: cargo xtask <verify | comments | setup | snap | bundle | release | update-key <file>>"
+                .to_owned(),
+        ),
     };
     match outcome {
         Ok(()) => ExitCode::SUCCESS,
@@ -41,9 +51,20 @@ fn root() -> PathBuf {
     manifest.parent().map_or(manifest.clone(), Path::to_path_buf)
 }
 
+const SECRET_ENV: [&str; 4] = [
+    update::KEY_ENV,
+    "ECLIPSE_NOTARY_KEY",
+    "ECLIPSE_NOTARY_KEY_ID",
+    "ECLIPSE_NOTARY_ISSUER",
+];
+
 fn cargo(root: &Path, args: &[&str]) -> Result<(), String> {
     eprintln!("xtask: cargo {}", args.join(" "));
-    let status = Command::new(env!("CARGO"))
+    let mut command = Command::new(env!("CARGO"));
+    for secret in SECRET_ENV {
+        command.env_remove(secret);
+    }
+    let status = command
         .args(args)
         .current_dir(root)
         .status()
@@ -451,9 +472,30 @@ fn notarize(dmg: &Path) -> Result<(), String> {
     ))
 }
 
+fn archive(app: &Path, version: &str) -> Result<PathBuf, String> {
+    let zip = app.with_file_name(format!("Eclipse-{version}.zip"));
+    if zip.exists() {
+        std::fs::remove_file(&zip).map_err(|e| e.to_string())?;
+    }
+    run("ditto", &["-c", "-k", "--keepParent", text(app)?, text(&zip)?])?;
+    Ok(zip)
+}
+
+fn release_url(version: &str, file: &Path) -> Result<String, String> {
+    let name = file
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| format!("{} has no file name", file.display()))?;
+    Ok(format!(
+        "{}/releases/download/v{version}/{name}",
+        env!("CARGO_PKG_REPOSITORY")
+    ))
+}
+
 fn release(root: &Path) -> Result<(), String> {
     macos_only("release")?;
     let identity = signing_identity()?;
+    let update_key = update::signing_key(root)?;
     let version = env!("CARGO_PKG_VERSION");
     let binary = universal_binary(root)?;
     let app = assemble(root, &binary)?;
@@ -470,6 +512,13 @@ fn release(root: &Path) -> Result<(), String> {
         ],
     )?;
     run("codesign", &["--verify", "--strict", "--verbose=2", text(&app)?])?;
+    notarize(&archive(&app, version)?)?;
+    run("xcrun", &["stapler", "staple", text(&app)?])?;
+    run(
+        "spctl",
+        &["--assess", "--type", "execute", "--verbose", text(&app)?],
+    )?;
+    let zip = archive(&app, version)?;
     let dmg = disk_image(root, &app, version)?;
     run(
         "codesign",
@@ -494,9 +543,25 @@ fn release(root: &Path) -> Result<(), String> {
     let name = format!("Eclipse-{version}.dmg");
     let checksum = dmg.with_file_name(format!("{name}.sha256"));
     std::fs::write(&checksum, format!("{hash}  {name}\n")).map_err(|e| e.to_string())?;
+    let manifest = update::manifest(
+        version,
+        &update::Asset {
+            path: &zip,
+            url: release_url(version, &zip)?,
+        },
+        &update::Asset {
+            path: &dmg,
+            url: release_url(version, &dmg)?,
+        },
+        &update_key,
+    )?;
+    let latest = dmg.with_file_name("latest.json");
+    std::fs::write(&latest, manifest).map_err(|e| e.to_string())?;
     eprintln!(
-        "xtask: {} signed by {identity}, notarized and stapled",
-        dmg.display()
+        "xtask: {} and {} signed by {identity}, notarized and stapled; {} signed for the updater",
+        dmg.display(),
+        zip.display(),
+        latest.display()
     );
     Ok(())
 }
