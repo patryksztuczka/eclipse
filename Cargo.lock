@@ -32,7 +32,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "eclipse"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eclipse-hid",
  "eclipse-protocol",
@@ -43,7 +43,7 @@ dependencies = [
 
 [[package]]
 name = "eclipse-hid"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "eclipse-protocol",
  "hidapi",
@@ -51,7 +51,7 @@ dependencies = [
 
 [[package]]
 name = "eclipse-protocol"
-version = "0.1.1"
+version = "0.1.2"
 
 [[package]]
 name = "find-msvc-tools"
@@ -1092,7 +1092,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "rune-update",
 ]
