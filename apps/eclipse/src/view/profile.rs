@@ -1,11 +1,13 @@
 use eclipse_protocol::{Layer, Profile};
-use rune::{El, TextEdit, Tx, col, el, row, text, text_input};
+use rune::{Color, El, TextEdit, Tx, col, el, row, text, text_input};
 
 use crate::model::{Dialog, State};
 use crate::presets;
 use crate::settings::Role;
-use crate::theme::Palette;
-use crate::view::widgets::{self, BODY, SMALL, TITLE};
+use crate::theme::{self, Palette};
+use crate::view::widgets::{self, HEADLINE, LABEL};
+
+const USED_WITH: &str = "Picks the key names shown on the caps.";
 
 const MAC_LAYOUT: &str =
     "⌘ Command next to the space bar, ⌥ Option outside it. The right Alt stays ⌥ for Polish letters.";
@@ -27,152 +29,193 @@ pub fn view(s: &State, profile: Profile, name: &TextEdit, p: Palette) -> El {
     widgets::dialog(
         "profile-dialog",
         "Edit profile",
-        460.0,
         col()
             .key("body")
             .w_full()
-            .gap(18.0)
-            .child(
-                col()
-                    .key("head")
-                    .gap(4.0)
-                    .child(text("Edit profile").key("title").font(TITLE).color(p.text))
-                    .child(
-                        text(format!("Profile {} on the keyboard", profile.number()))
-                            .key("slot")
-                            .font(SMALL)
-                            .color(p.muted),
-                    ),
-            )
-            .child(
-                col()
-                    .key("name-row")
-                    .w_full()
-                    .gap(8.0)
-                    .child(widgets::overline("Name", p))
-                    .child(
-                        el().key("name-field")
-                            .w_full()
-                            .h(36.0)
-                            .px(12.0)
-                            .radius(8.0)
-                            .fill(p.raised)
-                            .border(1.0, p.line)
-                            .center_y()
-                            .child(
-                                text_input(name, BODY)
-                                    .key("name")
-                                    .label("Name")
-                                    .w_full()
-                                    .single_line()
-                                    .autofocus()
-                                    .color(p.text)
-                                    .placeholder(shown, p.faint)
-                                    .on_edit_opt(|s: &mut State| match &mut s.dialog {
-                                        Some(Dialog::Profile { name, .. }) => Some(name.as_mut()),
-                                        _ => None,
-                                    })
-                                    .on_submit(|s: &mut State, tx: &mut Tx| {
-                                        s.close_dialog();
-                                        widgets::settle(s, tx);
-                                    }),
-                            ),
-                    ),
-            )
-            .child(
-                col()
-                    .key("roles-row")
-                    .gap(8.0)
-                    .child(widgets::overline("Used with", p))
-                    .child(
-                        row()
-                            .key("roles")
-                            .gap(6.0)
-                            .children(Role::ALL.into_iter().map(|r| {
-                                widgets::chip(
-                                    format!("role-{}", r.label()),
-                                    r.label(),
-                                    role == Some(r),
-                                    p,
-                                    move |s: &mut State| s.toggle_role(profile, r),
-                                )
-                            })),
-                    ),
-            )
-            .child(widgets::setting(
-                "mac",
-                "Mac layout",
-                MAC_LAYOUT,
-                widgets::toggle("mac-toggle", mac, p, move |s: &mut State| {
-                    s.set_mac_layout(profile, !mac);
-                }),
-                p,
-            ))
-            .child(widgets::setting(
-                "mac-function-row",
-                "Mac function row",
-                MAC_FUNCTION_ROW,
-                widgets::toggle(
-                    "mac-function-row-toggle",
-                    function_row,
-                    p,
-                    move |s: &mut State| {
-                        s.set_mac_function_row(profile, !function_row);
-                    },
-                ),
+            .child(widgets::caption(
+                &format!("Profile {} on the keyboard", profile.number()),
                 p,
             ))
             .child(
-                col()
-                    .key("keys-row")
+                row()
+                    .key("name-field")
                     .w_full()
-                    .gap(8.0)
-                    .child(widgets::overline("Keys", p))
+                    .pt(10.0)
+                    .pb(12.0)
+                    .gap(12.0)
+                    .items_center()
+                    .border_sides([0.0, 0.0, 1.0, 0.0], p.cap_edge)
                     .child(
-                        text(summary(base_changes, fn_changes))
-                            .key("summary")
-                            .w_full()
-                            .font(BODY)
-                            .color(p.muted)
-                            .wrap(),
+                        text_input(name, HEADLINE)
+                            .key("name")
+                            .label("Name")
+                            .grow(1.0)
+                            .min_w(0.0)
+                            .single_line()
+                            .autofocus()
+                            .color(p.text)
+                            .caret_color(p.accent)
+                            .placeholder(shown, p.faint)
+                            .on_edit_opt(|s: &mut State| match &mut s.dialog {
+                                Some(Dialog::Profile { name, .. }) => Some(name.as_mut()),
+                                _ => None,
+                            })
+                            .on_submit(|s: &mut State, tx: &mut Tx| {
+                                s.close_dialog();
+                                widgets::settle(s, tx);
+                            }),
+                    )
+                    .child(
+                        text("RENAME")
+                            .key("hint")
+                            .a11y_hidden()
+                            .font(LABEL)
+                            .color(p.cap_edge),
                     ),
+            )
+            .child(
+                col()
+                    .key("rows")
+                    .w_full()
+                    .pt(8.0)
+                    .child(widgets::setting(
+                        "roles-row",
+                        "Used with",
+                        USED_WITH,
+                        roles(profile, role, p),
+                        p,
+                    ))
+                    .child(widgets::setting(
+                        "mac",
+                        "Mac layout",
+                        MAC_LAYOUT,
+                        widgets::toggle("mac-toggle", mac, p, move |s: &mut State| {
+                            s.set_mac_layout(profile, !mac);
+                        })
+                        .label("Mac layout"),
+                        p,
+                    ))
+                    .child(widgets::setting(
+                        "mac-function-row",
+                        "Mac function row",
+                        MAC_FUNCTION_ROW,
+                        widgets::toggle(
+                            "mac-function-row-toggle",
+                            function_row,
+                            p,
+                            move |s: &mut State| {
+                                s.set_mac_function_row(profile, !function_row);
+                            },
+                        )
+                        .label("Mac function row"),
+                        p,
+                    ))
+                    .child(widgets::setting(
+                        "keys-row",
+                        "Keys",
+                        &summary(base_changes, fn_changes),
+                        if writable && base_changes + fn_changes > 0 {
+                            action(
+                                "factory",
+                                "Restore factory keys",
+                                p.text,
+                                Some(p.cap_edge),
+                                move |s: &mut State| s.restore_factory_keys(profile),
+                            )
+                        } else {
+                            row().key("factory")
+                        },
+                        p,
+                    )),
             )
             .child(
                 row()
                     .key("actions")
                     .w_full()
-                    .gap(8.0)
+                    .pt(22.0)
                     .items_center()
                     .children(writable.then(|| {
-                        widgets::button(
-                            "factory",
-                            "Restore factory keys",
-                            false,
-                            p,
-                            move |s: &mut State| s.restore_factory_keys(profile),
-                        )
-                    }))
-                    .children(writable.then(|| {
-                        widgets::destructive_button("remove", "Remove profile", p, move |s: &mut State| {
+                        action("remove", "Remove profile", p.bad, None, move |s: &mut State| {
                             s.remove_profile(profile)
                         })
                     }))
                     .child(row().key("spacer").grow(1.0))
-                    .child(widgets::button("done", "Done", true, p, |s: &mut State| {
-                        s.close_dialog()
-                    })),
+                    .child(widgets::done(p)),
             ),
         p,
     )
 }
 
+fn roles(profile: Profile, role: Option<Role>, p: Palette) -> El {
+    row()
+        .key("roles")
+        .role("radiogroup")
+        .label("Used with")
+        .padding(3.0)
+        .gap(2.0)
+        .radius(18.0)
+        .fill(p.well)
+        .border(1.0, p.line)
+        .children(Role::ALL.into_iter().map(|r| {
+            let on = role == Some(r);
+            let segment = row()
+                .key(format!("role-{}", r.label()))
+                .role("radio")
+                .label(r.label())
+                .checked(on)
+                .h(30.0)
+                .px(14.0)
+                .center()
+                .radius(15.0)
+                .on_press(widgets::press(move |s: &mut State| s.toggle_role(profile, r)))
+                .child(
+                    text(r.label().to_uppercase())
+                        .font(LABEL)
+                        .color(if on { p.ink } else { p.muted }),
+                );
+            if on {
+                segment.fill(p.accent).box_shadow(theme::glow(16.0, 0xfff4e266))
+            } else {
+                segment.hover_fill(p.raised)
+            }
+        }))
+}
+
+fn action(
+    key: &str,
+    label: &str,
+    color: Color,
+    underline: Option<Color>,
+    f: impl Fn(&mut State) + 'static,
+) -> El {
+    let link = col()
+        .key(key.to_owned())
+        .role("button")
+        .label(label.to_owned())
+        .pb(3.0)
+        .on_press(widgets::press(f))
+        .child(text(label.to_uppercase()).font(LABEL).color(color));
+    match underline {
+        Some(line) => link.border_sides([0.0, 0.0, 1.0, 0.0], line).hover_border(color),
+        None => link,
+    }
+}
+
 fn summary(base: usize, fn_layer: usize) -> String {
     match (base, fn_layer) {
-        (0, 0) => "Factory layout.".to_owned(),
-        (b, 0) => format!("{b} {} changed.", plural(b)),
-        (0, f) => format!("{f} Fn-layer {} changed.", plural(f)),
-        (b, f) => format!("{b} {} and {f} Fn-layer {} changed.", plural(b), plural(f)),
+        (0, 0) => "Every key matches the factory layout.".to_owned(),
+        (b, 0) => format!("{b} {} from the factory layout.", keys_differ(b)),
+        (0, f) => format!("{f} Fn-layer {} from the factory layout.", keys_differ(f)),
+        (b, f) => format!(
+            "{b} {} and {f} Fn-layer {} differ from the factory layout.",
+            plural(b),
+            plural(f)
+        ),
     }
+}
+
+fn keys_differ(n: usize) -> &'static str {
+    if n == 1 { "key differs" } else { "keys differ" }
 }
 
 fn plural(n: usize) -> &'static str {

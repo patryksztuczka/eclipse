@@ -1,10 +1,12 @@
-use rune::{El, col, row, text};
+use rune::{El, Span, TextStyle, col, row, text};
 
 use crate::model::State;
 use crate::settings::Role;
 use crate::theme::Palette;
 use crate::updater::{Update, VERSION};
-use crate::view::widgets::{self, BODY, SMALL, TITLE};
+use crate::view::widgets::{self, BODY, LABEL, ROW};
+
+const TITLE: TextStyle = TextStyle::new(34.0, 700.0).tracking(-1.36).lh(40.0);
 
 pub fn view(s: &State, p: Palette) -> El {
     let this = Role::of_this_computer();
@@ -26,95 +28,129 @@ pub fn view(s: &State, p: Palette) -> El {
     widgets::dialog(
         "settings-dialog",
         "Settings",
-        480.0,
         col()
             .key("body")
             .w_full()
-            .gap(18.0)
             .child(text("Settings").key("title").font(TITLE).color(p.text))
-            .child(widgets::overline("This computer", p))
-            .child(widgets::setting(
-                "auto",
-                "Switch profile when the keyboard connects",
-                &target,
-                widgets::toggle("auto-toggle", s.settings.auto_switch(), p, |s: &mut State| {
-                    let on = !s.settings.auto_switch();
-                    s.settings.set_auto_switch(on);
-                    if on && let Some(target) = s.settings.target().get() {
-                        s.select_profile(target);
-                    }
-                }),
-                p,
-            ))
-            .child(widgets::setting(
-                "login",
-                "Open at login",
-                "Starts Eclipse in the menu bar so the switch above happens without opening this window.",
-                widgets::toggle(
-                    "login-toggle",
-                    s.settings.launch_at_login(),
-                    p,
-                    crate::login::toggle,
-                ),
-                p,
-            ))
-            .child(widgets::overline("Keyboard", p))
             .child(
-                text(keyboard(s))
-                    .key("keyboard")
+                col()
+                    .key("this-computer")
                     .w_full()
-                    .font(BODY)
-                    .color(p.text)
-                    .wrap(),
+                    .pt(22.0)
+                    .child(col().key("heading").pb(4.0).child(widgets::caption("This computer", p)))
+                    .child(widgets::setting(
+                        "auto",
+                        "Switch profile when the keyboard connects",
+                        &target,
+                        widgets::toggle("auto-toggle", s.settings.auto_switch(), p, |s: &mut State| {
+                            let on = !s.settings.auto_switch();
+                            s.settings.set_auto_switch(on);
+                            if on && let Some(target) = s.settings.target().get() {
+                                s.select_profile(target);
+                            }
+                        })
+                        .label("Switch profile when the keyboard connects"),
+                        p,
+                    ))
+                    .child(widgets::setting(
+                        "login",
+                        "Open at login",
+                        "Starts Eclipse in the menu bar so the switch above happens without opening this window.",
+                        widgets::toggle(
+                            "login-toggle",
+                            s.settings.launch_at_login(),
+                            p,
+                            crate::login::toggle,
+                        )
+                        .label("Open at login"),
+                        p,
+                    )),
             )
             .child(
-                text(s.settings.backup_dir().map_or_else(
-                    || "Backups are off: no settings folder.".to_owned(),
-                    |dir| {
-                        format!(
-                            "The first time Eclipse meets your keyboard it saves a backup to {}",
-                            dir.display()
-                        )
-                    },
-                ))
-                .key("backups")
-                .w_full()
-                .font(SMALL)
-                .color(p.faint)
-                .wrap(),
+                col()
+                    .key("keyboard-section")
+                    .w_full()
+                    .pt(26.0)
+                    .child(col().key("heading").pb(14.0).child(widgets::caption("Keyboard", p)))
+                    .child(keyboard(s, p))
+                    .child(backups(s, p)),
             )
-            .child(widgets::overline("Eclipse", p))
-            .child(widgets::setting(
-                "update",
-                &format!("Version {VERSION}"),
-                &update_detail(s.updater.status()),
-                update_control(s.updater.status(), p),
-                p,
-            ))
-            .child(col().key("actions").w_full().items_end().child(widgets::button(
-                "done",
-                "Done",
-                true,
-                p,
-                |s: &mut State| s.close_dialog(),
-            ))),
+            .child(
+                col()
+                    .key("eclipse")
+                    .w_full()
+                    .pt(26.0)
+                    .child(col().key("heading").pb(4.0).child(widgets::caption("Eclipse", p)))
+                    .child(widgets::setting(
+                        "update",
+                        &format!("Version {VERSION}"),
+                        &update_detail(s.updater.status()),
+                        update_control(s.updater.status(), p),
+                        p,
+                    )),
+            )
+            .child(
+                col()
+                    .key("actions")
+                    .w_full()
+                    .pt(26.0)
+                    .items_end()
+                    .child(widgets::done(p)),
+            ),
         p,
     )
 }
 
-fn keyboard(s: &State) -> String {
-    match &s.snapshot {
-        Some(snapshot) => {
-            let fw = snapshot.firmware;
-            format!(
-                "{} · firmware {:x}.{:02x}",
-                snapshot.identity.name(),
-                fw >> 8,
-                fw & 0xff
-            )
+fn keyboard(s: &State, p: Palette) -> El {
+    let Some(snapshot) = &s.snapshot else {
+        return text("No keyboard connected.")
+            .key("keyboard")
+            .font(ROW)
+            .color(p.muted);
+    };
+    let fw = snapshot.firmware;
+    row()
+        .key("keyboard")
+        .w_full()
+        .gap(10.0)
+        .items_center()
+        .child(widgets::lit_dot("connected", p))
+        .child(
+            text(snapshot.identity.name().to_owned())
+                .key("name")
+                .font(ROW)
+                .color(p.text),
+        )
+        .child(row().key("spacer").grow(1.0))
+        .child(
+            text(format!("FIRMWARE {:x}.{:02x}", fw >> 8, fw & 0xff))
+                .key("firmware")
+                .font(LABEL)
+                .color(p.muted),
+        )
+}
+
+fn backups(s: &State, p: Palette) -> El {
+    let (sentence, spans) = match s.settings.backup_dir() {
+        Some(dir) => {
+            let lead = "The first time Eclipse meets your keyboard it saves a backup to ";
+            let sentence = format!("{lead}{}", dir.display());
+            let path = Span::new(lead.len(), sentence.len())
+                .mono()
+                .size(12.0)
+                .color(p.text);
+            (sentence, vec![path])
         }
-        None => "No keyboard connected.".to_owned(),
-    }
+        None => ("Backups are off: no settings folder.".to_owned(), Vec::new()),
+    };
+    text(sentence)
+        .key("backups")
+        .w_full()
+        .pt(10.0)
+        .font(BODY.lh(19.0))
+        .color(p.muted)
+        .spans(spans)
+        .wrap()
 }
 
 fn update_detail(update: &Update) -> String {

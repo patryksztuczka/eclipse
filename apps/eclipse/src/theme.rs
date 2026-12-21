@@ -19,6 +19,7 @@ pub struct Palette {
     pub warn: Color,
     pub bad: Color,
     pub scrim: Color,
+    pub well: Color,
 }
 
 pub fn palette() -> Palette {
@@ -38,7 +39,8 @@ pub fn palette() -> Palette {
         accent: Color::srgb(0xfff8ee),
         warn: oklch(0.84, 0.13, 80.0),
         bad: oklch(0.72, 0.17, 25.0),
-        scrim: Color::srgba(0x000000b3),
+        scrim: Color::srgba(0x000000c7),
+        well: Color::srgb(0x0a0a0a),
     }
 }
 
@@ -312,4 +314,25 @@ pub fn menu() -> Menu {
         button_ring: ring(0xffffff1a),
         idle: Color::srgb(0xb4b4b1),
     }
+}
+
+pub fn dialog() -> Case {
+    Case {
+        fill: Color::srgb(0x0e0e0e),
+        stops: [
+            (0.0, Color::srgb(0x1a1a1a)),
+            (0.4, Color::srgb(0x0e0e0e)),
+            (1.0, Color::srgb(0x090909)),
+        ],
+        shadows: [
+            inset(0.0, 1.0, 0.0, 0.0, 0xffffff2e),
+            ring(0xffffff0f),
+            shadow(0.0, 40.0, 80.0, 0.0, 0x000000ff),
+            shadow(0.0, -10.0, 80.0, 0.0, 0xfff4e20f),
+        ],
+    }
+}
+
+pub fn glow(blur: f32, rgba: u32) -> Shadow {
+    shadow(0.0, 0.0, blur, 0.0, rgba)
 }

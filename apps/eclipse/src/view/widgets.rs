@@ -5,7 +5,6 @@ use crate::theme::{self, Palette};
 
 pub const SMALL: TextStyle = TextStyle::new(12.0, 400.0);
 pub const BODY: TextStyle = TextStyle::new(13.0, 400.0).lh(18.0);
-pub const STRONG: TextStyle = TextStyle::new(13.0, 600.0);
 pub const TITLE: TextStyle = TextStyle::new(18.0, 600.0).tracking(-0.36);
 pub const OVERLINE: TextStyle = TextStyle::new(10.0, 400.0).mono().tracking(1.4).lh(12.0);
 pub const TAB: TextStyle = TextStyle::new(11.0, 500.0).mono().tracking(1.76).lh(14.0);
@@ -200,27 +199,7 @@ pub fn button(
     p: Palette,
     f: impl Fn(&mut State) + 'static,
 ) -> El {
-    let look = if primary { Look::Primary } else { Look::Plain };
-    styled_button(key, label.into(), look, p).on_press(press(f))
-}
-
-pub fn destructive_button(
-    key: &str,
-    label: impl Into<String>,
-    p: Palette,
-    f: impl Fn(&mut State) + 'static,
-) -> El {
-    styled_button(key, label.into(), Look::Destructive, p).on_press(press(f))
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Look {
-    Primary,
-    Plain,
-    Destructive,
-}
-
-fn styled_button(key: &str, label: String, look: Look, p: Palette) -> El {
+    let label = label.into();
     let base = row()
         .key(key.to_owned())
         .role("button")
@@ -229,28 +208,24 @@ fn styled_button(key: &str, label: String, look: Look, p: Palette) -> El {
         .px(16.0)
         .center()
         .radius(16.0)
-        .press_offset(0.0, 1.0);
-    match look {
-        Look::Primary => {
-            let lit = theme::lit_pill();
-            let base = base
-                .fill(lit.stops[1].1)
-                .radial_gradient([0.5, 0.28], [90.0, 26.0], lit.stops)
-                .hover_brightness(1.04);
-            lit.shadows
-                .into_iter()
-                .fold(base, El::box_shadow)
-                .child(text(label).font(PILL).color(p.ink))
-        }
-        Look::Plain | Look::Destructive => theme::pill()
+        .press_offset(0.0, 1.0)
+        .on_press(press(f));
+    if primary {
+        let lit = theme::lit_pill();
+        let base = base
+            .fill(lit.stops[1].1)
+            .radial_gradient([0.5, 0.28], [90.0, 26.0], lit.stops)
+            .hover_brightness(1.04);
+        lit.shadows
+            .into_iter()
+            .fold(base, El::box_shadow)
+            .child(text(label).font(PILL).color(p.ink))
+    } else {
+        theme::pill()
             .into_iter()
             .fold(base.fill(p.panel), El::box_shadow)
             .hover_fill(p.raised)
-            .child(
-                text(label)
-                    .font(PILL)
-                    .color(if look == Look::Plain { p.soft } else { p.bad }),
-            ),
+            .child(text(label).font(PILL).color(p.soft))
     }
 }
 
@@ -387,7 +362,8 @@ pub fn toggle(key: &str, on: bool, p: Palette, f: impl Fn(&mut State) + 'static)
         )
 }
 
-pub fn dialog(key: &str, title: &str, width: f32, body: El, p: Palette) -> El {
+pub fn dialog(key: &str, title: &str, body: El, p: Palette) -> El {
+    let look = theme::dialog();
     el().key("backdrop")
         .absolute(0.0, 0.0)
         .w_full()
@@ -395,20 +371,22 @@ pub fn dialog(key: &str, title: &str, width: f32, body: El, p: Palette) -> El {
         .center()
         .fill(p.scrim)
         .child(
-            col()
-                .key(key.to_owned())
-                .role("dialog")
-                .label(title.to_owned())
-                .modal(true, |s: &mut State| s.close_dialog())
-                .w(width)
-                .padding(24.0)
-                .gap(18.0)
-                .radius(18.0)
-                .fill(p.panel)
-                .box_shadow(theme::ring(0xffffff12))
-                .box_shadow(theme::pill()[0])
-                .shadow(30.0, 60.0, p.scrim)
-                .child(body),
+            look.shadows.into_iter().fold(
+                col()
+                    .key(key.to_owned())
+                    .role("dialog")
+                    .label(title.to_owned())
+                    .modal(true, |s: &mut State| s.close_dialog())
+                    .w(540.0)
+                    .pt(28.0)
+                    .pb(24.0)
+                    .px(32.0)
+                    .radius(20.0)
+                    .fill(look.fill)
+                    .linear_gradient(std::f32::consts::PI, look.stops)
+                    .child(body),
+                El::box_shadow,
+            ),
         )
 }
 
@@ -416,19 +394,22 @@ pub fn setting(key: &str, title: &str, detail: &str, control: El, p: Palette) ->
     row()
         .key(key.to_owned())
         .w_full()
+        .py(18.0)
         .gap(16.0)
         .items_center()
+        .border_sides([0.0, 0.0, 1.0, 0.0], p.line)
         .child(
             col()
                 .key("words")
                 .grow(1.0)
                 .min_w(0.0)
-                .gap(2.0)
-                .child(text(title.to_owned()).key("title").font(STRONG).color(p.text))
+                .gap(4.0)
+                .child(text(title.to_owned()).key("title").font(ROW).color(p.text))
                 .child(
                     text(detail.to_owned())
                         .key("detail")
-                        .font(SMALL)
+                        .w_full()
+                        .font(BODY)
                         .color(p.muted)
                         .wrap(),
                 ),
@@ -471,4 +452,27 @@ pub fn badge(key: &str, label: impl Into<String>, color: rune::Color, p: Palette
         )
         .child(dot("dot", color))
         .child(text(label.into().to_uppercase()).font(OVERLINE).color(p.muted))
+}
+
+pub const ROW: TextStyle = TextStyle::new(15.0, 500.0).lh(20.0);
+
+pub fn caption(label: &str, p: Palette) -> El {
+    text(label.to_uppercase()).font(LABEL).color(p.muted)
+}
+
+pub fn done(p: Palette) -> El {
+    row()
+        .key("done")
+        .role("button")
+        .label("Done")
+        .h(36.0)
+        .px(22.0)
+        .center()
+        .radius(18.0)
+        .fill(p.accent)
+        .box_shadow(theme::glow(20.0, 0xfff4e255))
+        .hover_brightness(1.04)
+        .press_offset(0.0, 1.0)
+        .on_press(press(|s: &mut State| s.close_dialog()))
+        .child(text("Done").font(NAME).color(p.ink))
 }
