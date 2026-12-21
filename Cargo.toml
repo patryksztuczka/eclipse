@@ -6,7 +6,7 @@ members = ["crates/eclipse-protocol", "crates/eclipse-hid", "apps/eclipse", "xta
 version = "0.1.2"
 edition = "2024"
 publish = false
-repository = "https://github.com/patryksztuczka/onionite"
+repository = "https://github.com/patryksztuczka/eclipse"
 rust-version = "1.99"
 
 [workspace.dependencies]
