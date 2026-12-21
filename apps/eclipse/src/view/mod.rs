@@ -5,13 +5,14 @@ pub mod live_test;
 pub mod profile;
 pub mod profile_menu;
 pub mod settings;
+pub mod start;
 pub mod widgets;
 
-use rune::{Align, Cx, El, HasPopup, ScrollSpec, Spring, col, el, icon, row, text};
+use rune::{Cx, El, HasPopup, ScrollSpec, Spring, col, el, icon, row, text};
 
 use crate::model::{Dialog, Link, Saving, State, Tab};
 use crate::theme::{self, Palette, palette};
-use widgets::{BODY, LABEL, NAME, SMALL, TAB, TITLE, WORDMARK};
+use widgets::{BODY, LABEL, NAME, TAB, WORDMARK};
 
 const COLUMN: f32 = 835.0;
 const MARGIN: f32 = 40.0;
@@ -44,14 +45,11 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .grow(1.0)
                 .min_h(0.0)
                 .child(
-                    col()
-                        .key("main")
-                        .grow(1.0)
-                        .min_w(0.0)
-                        .h_full()
-                        .child(haze())
-                        .child(page(s, p, column))
-                        .child(header(s, p, cx.titlebar_inset())),
+                    match s.snapshot {
+                        Some(_) => main().child(haze()).child(page(s, p, column)),
+                        None => main().child(start::view(s, p, window, column)),
+                    }
+                    .child(header(s, p, cx.titlebar_inset())),
                 )
                 .child(
                     row()
@@ -64,6 +62,10 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         )
         .children((keys_shown && !s.live_test).then(|| live_test::handle(p, window)))
         .children(dialog(s, p))
+}
+
+fn main() -> El {
+    col().key("main").grow(1.0).min_w(0.0).h_full()
 }
 
 fn haze() -> El {
@@ -97,7 +99,6 @@ fn page(s: &State, p: Palette, column: f32) -> El {
                         .child(notice(s, p))
                         .children(read_only(s, p))
                         .child(match s.tab {
-                            _ if s.snapshot.is_none() => waiting(s, p),
                             Tab::Keys => keys::view(s, p, column),
                             Tab::Lighting => lighting::view(s, p, column),
                         }),
@@ -114,7 +115,7 @@ fn dialog(s: &State, p: Palette) -> Option<El> {
 }
 
 fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
-    row()
+    let bar = row()
         .key("header")
         .absolute(0.0, 0.0)
         .w_full()
@@ -130,44 +131,46 @@ fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
                 .label("Eclipse")
                 .font(WORDMARK)
                 .color(p.text),
+        );
+    if s.snapshot.is_none() {
+        return bar
+            .child(row().key("spacer").grow(1.0))
+            .children(start::status(s, p));
+    }
+    bar.child(
+        widgets::tabs(
+            "tabs",
+            28.0,
+            TAB,
+            p.muted,
+            [(Tab::Keys, "Keys"), (Tab::Lighting, "Lighting")]
+                .into_iter()
+                .map(|(tab, label)| {
+                    let f: Box<dyn Fn(&mut State)> = Box::new(move |s: &mut State| s.tab = tab);
+                    (format!("tab-{tab:?}"), label.to_owned(), s.tab == tab, f)
+                })
+                .collect(),
+            p,
         )
-        .child(
-            widgets::tabs(
-                "tabs",
-                28.0,
-                TAB,
-                p.muted,
-                [(Tab::Keys, "Keys"), (Tab::Lighting, "Lighting")]
-                    .into_iter()
-                    .map(|(tab, label)| {
-                        let f: Box<dyn Fn(&mut State)> = Box::new(move |s: &mut State| s.tab = tab);
-                        (format!("tab-{tab:?}"), label.to_owned(), s.tab == tab, f)
-                    })
-                    .collect(),
-                p,
-            )
-            .label("Sections"),
-        )
-        .child(row().key("spacer").grow(1.0))
-        .child(
-            row()
-                .key("controls")
-                .gap(12.0)
-                .items_center()
-                .child(not_saved(s, p))
-                .child(profile_trigger(s, p))
-                .child(
-                    widgets::round("settings", "Settings", 34.0, p)
-                        .on_press(widgets::press(|s: &mut State| s.open_settings()))
-                        .child(icon(&widgets::GEAR, 15.0).color(p.muted)),
-                ),
-        )
+        .label("Sections"),
+    )
+    .child(row().key("spacer").grow(1.0))
+    .child(
+        row()
+            .key("controls")
+            .gap(12.0)
+            .items_center()
+            .child(not_saved(s, p))
+            .child(profile_trigger(s, p))
+            .child(
+                widgets::round("settings", "Settings", 34.0, p)
+                    .on_press(widgets::press(|s: &mut State| s.open_settings()))
+                    .child(icon(&widgets::GEAR, 15.0).color(p.muted)),
+            ),
+    )
 }
 
 fn profile_trigger(s: &State, p: Palette) -> El {
-    if s.snapshot.is_none() {
-        return row().key(profile_menu::TRIGGER);
-    }
     let live = s.active() == Some(s.editing);
     let name = s.settings.profile_name(s.editing);
     theme::pill()
@@ -237,140 +240,4 @@ fn read_only(s: &State, p: Palette) -> Option<El> {
                 .wrap(),
         );
     Some(notice)
-}
-
-pub fn waiting(s: &State, p: Palette) -> El {
-    let (title, detail) = match &s.link {
-        Link::Failed(_) => (
-            "Eclipse cannot reach USB devices",
-            "The reason is in the message above. Quit Eclipse and open it again; if that does not help, restart the computer.",
-        ),
-        _ => (
-            "Connect your Dark Project keyboard",
-            "Plug the keyboard into this computer with its USB cable. Eclipse finds it on its own, and your keys, lighting and profiles open here.",
-        ),
-    };
-    let searching = !matches!(s.link, Link::Failed(_));
-    col().key("waiting").w_full().min_h(520.0).center().child(
-        col()
-            .key("empty")
-            .w(460.0)
-            .gap(14.0)
-            .items_center()
-            .child(plugged_out(searching, p))
-            .child(el().key("air").size(0.0, 6.0))
-            .child(
-                text(title)
-                    .key("title")
-                    .font(TITLE)
-                    .color(p.text)
-                    .align(Align::Center),
-            )
-            .child(
-                text(detail)
-                    .key("detail")
-                    .w_full()
-                    .font(BODY)
-                    .color(p.muted)
-                    .align(Align::Center)
-                    .wrap(),
-            )
-            .child(if searching {
-                hints(p)
-            } else {
-                el().key("hints").size(0.0, 0.0)
-            }),
-    )
-}
-
-fn plugged_out(searching: bool, p: Palette) -> El {
-    let caps = |key: &str, widths: &[f32]| {
-        row()
-            .key(key.to_owned())
-            .w_full()
-            .gap(4.0)
-            .children(widths.iter().enumerate().map(|(i, w)| {
-                let cap = el()
-                    .key(format!("cap-{i}"))
-                    .size(*w, 11.0)
-                    .radius(3.0)
-                    .fill(p.cap)
-                    .border(1.0, p.cap_edge);
-                if i + 1 == widths.len() { cap.grow(1.0) } else { cap }
-            }))
-    };
-    let keys = |lead: f32, units: usize| [vec![lead], vec![11.0; units], vec![11.0]].concat();
-    col()
-        .key("art")
-        .items_center()
-        .child(
-            el().key("plug")
-                .size(22.0, 14.0)
-                .radius(4.0)
-                .fill(p.raised)
-                .border(1.0, p.cap_edge),
-        )
-        .child(el().key("gap").size(0.0, 8.0))
-        .child(el().key("cable").size(2.0, 34.0).fill(p.cap_edge))
-        .child(
-            col()
-                .key("board")
-                .w(276.0)
-                .padding(12.0)
-                .gap(4.0)
-                .radius(12.0)
-                .fill(p.panel)
-                .border(1.0, p.line)
-                .child(
-                    row()
-                        .key("leds")
-                        .w_full()
-                        .gap(4.0)
-                        .child(row().key("spacer").grow(1.0))
-                        .child(widgets::dot("led", if searching { p.warn } else { p.bad })),
-                )
-                .child(caps("r1", &keys(11.0, 15)))
-                .child(caps("r2", &keys(18.0, 13)))
-                .child(caps("r3", &keys(22.0, 12)))
-                .child(caps("r4", &keys(29.0, 11)))
-                .child(caps("r5", &[16.0, 16.0, 16.0, 110.0, 16.0, 16.0, 16.0, 11.0])),
-        )
-}
-
-fn hints(p: Palette) -> El {
-    widgets::card("hints", p)
-        .w_full()
-        .gap(10.0)
-        .child(widgets::overline("If it does not show up", p))
-        .children(
-            [
-                "Use a data cable. Some USB-C cables only charge.",
-                "Plug it straight into the computer rather than into a hub or a monitor.",
-                "Unplug it, wait a moment and plug it back in.",
-            ]
-            .into_iter()
-            .enumerate()
-            .map(|(i, hint)| {
-                row()
-                    .key(format!("hint-{i}"))
-                    .w_full()
-                    .gap(10.0)
-                    .child(
-                        text(format!("{}", i + 1))
-                            .key("n")
-                            .w(14.0)
-                            .font(SMALL)
-                            .color(p.faint),
-                    )
-                    .child(
-                        text(hint)
-                            .key("t")
-                            .grow(1.0)
-                            .min_w(0.0)
-                            .font(BODY)
-                            .color(p.text)
-                            .wrap(),
-                    )
-            }),
-        )
 }

@@ -3,9 +3,7 @@ use rune::{El, Icon, Span, TextStyle, Tx, col, el, row, text};
 use crate::model::State;
 use crate::theme::{self, Palette};
 
-pub const SMALL: TextStyle = TextStyle::new(12.0, 400.0);
 pub const BODY: TextStyle = TextStyle::new(13.0, 400.0).lh(18.0);
-pub const TITLE: TextStyle = TextStyle::new(18.0, 600.0).tracking(-0.36);
 pub const OVERLINE: TextStyle = TextStyle::new(10.0, 400.0).mono().tracking(1.4).lh(12.0);
 pub const TAB: TextStyle = TextStyle::new(11.0, 500.0).mono().tracking(1.76).lh(14.0);
 pub const GROUP: TextStyle = TextStyle::new(11.0, 500.0).mono().tracking(1.32).lh(14.0);
@@ -388,10 +386,6 @@ pub fn card(key: &str, p: Palette) -> El {
         .fill(p.panel)
         .box_shadow(theme::ring(0xffffff12))
         .box_shadow(theme::pill()[0])
-}
-
-pub fn overline(label: &str, p: Palette) -> El {
-    text(label.to_uppercase()).font(OVERLINE).color(p.faint)
 }
 
 pub fn dot(key: &str, color: rune::Color) -> El {

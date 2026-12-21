@@ -257,10 +257,7 @@ pub fn lit(role: Role, board: Board, strength: f32, light: impl Fn(Cap, usize) -
         caps().into_iter().filter_map(|cap| {
             let key = key_by_id(cap.id)?;
             let light = light(cap, key.slot);
-            let legend = usage_by_id(cap.id).map_or_else(
-                || physical_label(cap.id),
-                |u| labels::cap(Action::Key(u.code), role),
-            );
+            let legend = factory_legend(cap, role);
             let (w, h) = board.size(cap);
             let tight = tight(board, cap, &legend);
             let glow = light.colour.map_or(Glow::None, |c| Glow::Lit(c, strength));
@@ -271,6 +268,27 @@ pub fn lit(role: Role, board: Board, strength: f32, light: impl Fn(Cap, usize) -
                     .label(light.label),
             )
         }),
+    )
+}
+
+pub fn resting(role: Role, board: Board, light: impl Fn(&str) -> bool) -> El {
+    frame(
+        board,
+        caps().into_iter().map(|cap| {
+            let legend = factory_legend(cap, role);
+            let (w, h) = board.size(cap);
+            let tight = tight(board, cap, &legend);
+            wall(w, h, light(cap.id), Glow::None, Legend::Text(legend), tight)
+                .key(cap.id)
+                .absolute(board.left(cap), board.top(cap))
+        }),
+    )
+}
+
+fn factory_legend(cap: Cap, role: Role) -> String {
+    usage_by_id(cap.id).map_or_else(
+        || physical_label(cap.id),
+        |u| labels::cap(Action::Key(u.code), role),
     )
 }
 

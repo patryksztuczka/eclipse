@@ -1,11 +1,12 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use eclipse_protocol::{
     Action, ColourSlot, Keymap, Layer, Layout, Model, PerKeyColours, Profile, ProfileSettings, Recording,
     Request, Timing, factory_keymap,
 };
-use rune::{AppHandle, TextEdit, Tray};
+use rune::{AppHandle, LocalTime, TextEdit, Tray};
 
 use crate::device::{Event, Worker, Write};
 use crate::presets;
@@ -18,6 +19,18 @@ pub enum Link {
     Searching,
     Connected,
     Failed(String),
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Lost {
+    pub at: LocalTime,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Reveal {
+    Hints,
+    Details,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -213,6 +226,8 @@ pub enum Saving {
 pub struct State {
     pub link: Link,
     pub snapshot: Option<Snapshot>,
+    pub lost: Option<Lost>,
+    pub reveal: Option<Reveal>,
     pub tab: Tab,
     pub dialog: Option<Dialog>,
     pub editing: Profile,
@@ -253,6 +268,8 @@ impl State {
         State {
             link: Link::Searching,
             snapshot: None,
+            lost: None,
+            reveal: None,
             tab: Tab::Keys,
             dialog: None,
             editing: FIRST_PROFILE,
@@ -562,10 +579,21 @@ impl State {
                 self.link = Link::Connected;
                 self.editing = snapshot.active.unwrap_or(FIRST_PROFILE);
                 self.snapshot = Some(*snapshot);
+                self.lost = None;
+                self.reveal = None;
                 self.notice = None;
                 self.per_key.clear();
             }
-            Event::Unreadable(_) | Event::Lost(_) | Event::BackupFailed(_) => self.notice = problem,
+            Event::Lost(reason) => {
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |d| i64::try_from(d.as_millis()).unwrap_or(i64::MAX));
+                self.lost = Some(Lost {
+                    at: LocalTime::at(now),
+                    reason,
+                });
+            }
+            Event::Unreadable(_) | Event::BackupFailed(_) => self.notice = problem,
             Event::WriteRefused(_) => self.saving = problem.map_or(Saving::Idle, Saving::Failed),
             Event::ActiveProfile(active) => {
                 if let Some(snapshot) = self.snapshot.as_mut() {
@@ -608,6 +636,10 @@ impl State {
         }
     }
 
+    pub fn toggle(&mut self, reveal: Reveal) {
+        self.reveal = (self.reveal != Some(reveal)).then_some(reveal);
+    }
+
     pub fn active(&self) -> Option<Profile> {
         self.snapshot.as_ref().and_then(|s| s.active)
     }
@@ -628,19 +660,45 @@ mod tests {
     }
 
     #[test]
-    fn a_lost_keyboard_leaves_a_notice_until_it_connects_again() {
+    fn a_lost_keyboard_is_remembered_until_it_connects_again() {
         let mut s = state();
         s.apply(Event::Connected(fixture_snapshot()));
         s.apply(Event::Lost("HID: device disconnected".into()));
         s.apply(Event::Searching);
         assert_eq!(
-            s.notice.as_deref(),
-            Some("Lost the keyboard: HID: device disconnected")
+            s.lost.as_ref().map(|lost| lost.reason.as_str()),
+            Some("HID: device disconnected")
         );
-        assert!(s.snapshot.is_none());
-        s.apply(Event::Connected(fixture_snapshot()));
         assert_eq!(s.notice, None);
+        assert!(s.snapshot.is_none());
+        s.toggle(Reveal::Details);
+        s.apply(Event::Connected(fixture_snapshot()));
+        assert_eq!(s.lost, None);
+        assert_eq!(s.reveal, None);
         assert_eq!(s.link, Link::Connected);
+    }
+
+    #[test]
+    fn a_keyboard_that_cannot_be_read_is_not_lost() {
+        let mut s = state();
+        s.apply(Event::Searching);
+        s.apply(Event::Unreadable("the keyboard did not answer".into()));
+        assert_eq!(s.lost, None);
+        assert_eq!(
+            s.notice.as_deref(),
+            Some("Could not read the keyboard: the keyboard did not answer")
+        );
+    }
+
+    #[test]
+    fn one_link_shows_its_text_at_a_time() {
+        let mut s = state();
+        s.toggle(Reveal::Hints);
+        assert_eq!(s.reveal, Some(Reveal::Hints));
+        s.toggle(Reveal::Details);
+        assert_eq!(s.reveal, Some(Reveal::Details));
+        s.toggle(Reveal::Details);
+        assert_eq!(s.reveal, None);
     }
 
     #[test]

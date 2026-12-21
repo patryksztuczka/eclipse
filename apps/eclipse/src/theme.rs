@@ -8,7 +8,6 @@ pub struct Palette {
     pub raised: Color,
     pub line: Color,
     pub rule: Color,
-    pub cap: Color,
     pub cap_edge: Color,
     pub text: Color,
     pub soft: Color,
@@ -29,7 +28,6 @@ pub fn palette() -> Palette {
         raised: Color::srgb(0x161616),
         line: Color::srgb(0x2a2a2a),
         rule: Color::srgb(0x1c1c1c),
-        cap: Color::srgb(0x1e1e1e),
         cap_edge: Color::srgb(0x3a3a3a),
         text: Color::srgb(0xf6f6f3),
         soft: Color::srgb(0xd6d6d3),
@@ -398,4 +396,51 @@ pub fn swatch_ring(c: Color) -> [Shadow; 3] {
         shadow(0.0, 0.0, 0.0, 3.5, 0xfff8eeff),
         shadow(0.0, 0.0, 0.0, 2.0, 0x050505ff),
     ]
+}
+
+pub struct Eclipse {
+    pub haze: [(f32, Color); 3],
+    pub sun: Color,
+    pub corona: [Shadow; 3],
+    pub moon: [(f32, Color); 3],
+    pub limb: Shadow,
+}
+
+pub fn eclipse() -> Eclipse {
+    Eclipse {
+        haze: [
+            (0.0, Color::srgba(0xfff4e42e)),
+            (0.533, Color::srgba(0xfff4e40f)),
+            (1.0, Color::srgba(0xfff4e400)),
+        ],
+        sun: Color::srgb(0xfff8ee),
+        corona: [
+            shadow(0.0, 0.0, 7.0, 1.0, 0xfffaf2f2),
+            shadow(0.0, 0.0, 30.0, 7.0, 0xfff4e2a6),
+            shadow(0.0, 0.0, 90.0, 21.0, 0xfff0dc40),
+        ],
+        moon: [
+            (0.0, Color::srgb(0x0b0a09)),
+            (0.5, Color::srgb(0x040404)),
+            (1.0, Color::srgb(0x000000)),
+        ],
+        limb: inset(6.0, -4.0, 12.0, 0.0, 0xffecd21f),
+    }
+}
+
+pub fn star(alpha: f32) -> Color {
+    Color::srgb(0xffffff).alpha(alpha)
+}
+
+pub fn umbra() -> [(f32, Color); 4] {
+    [
+        (0.0, Color::srgba(0x0000001a)),
+        (0.38, Color::srgba(0x0000008c)),
+        (0.72, Color::srgba(0x000000e0)),
+        (1.0, Color::srgb(0x000000)),
+    ]
+}
+
+pub fn searching_dot() -> Shadow {
+    shadow(0.0, 0.0, 0.0, 4.0, 0x8c8c8c29)
 }

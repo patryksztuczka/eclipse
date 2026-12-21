@@ -21,9 +21,9 @@ mod view;
 use eclipse_protocol::{
     ColourSlot, Direction, Effect, KEYS, Layer, Lighting, MODELS, PerKeyColours, Recording, Rgb, key_by_id,
 };
-use rune::{App, AppSpec, Key, KeyEvent, Mods, TextEdit, Tx};
+use rune::{App, AppSpec, Key, KeyEvent, LocalTime, Mods, TextEdit, Tx};
 
-use crate::model::{Link, PerKey, State, Tab};
+use crate::model::{Link, Lost, PerKey, Reveal, State, Tab};
 use crate::settings::Settings;
 
 const HEADLESS_FLAGS: [&str; 10] = [
@@ -255,13 +255,21 @@ fn scene_unchecked(s: &mut State) {
 
 fn scene_searching(_: &mut State) {}
 
+fn scene_lost(s: &mut State) {
+    s.lost = Some(Lost {
+        at: LocalTime::at_offset(1_797_863_520_000, 0),
+        reason: "HID: hidapi error: Device is disconnected".to_owned(),
+    });
+    s.toggle(Reveal::Details);
+}
+
 fn scene_unavailable(s: &mut State) {
     s.link = Link::Failed("the USB subsystem refused to start".to_owned());
 }
 
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 13] = [
+const SCENES: [Scene; 14] = [
     ("keys", scene_keys),
     ("live-test", scene_live_test),
     ("key-search", scene_key_search),
@@ -274,6 +282,7 @@ const SCENES: [Scene; 13] = [
     ("update-ready", scene_update_ready),
     ("unchecked", scene_unchecked),
     ("searching", scene_searching),
+    ("lost", scene_lost),
     ("unavailable", scene_unavailable),
 ];
 
