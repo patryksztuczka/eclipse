@@ -133,9 +133,14 @@ fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
                 .color(p.text),
         );
     if s.snapshot.is_none() {
-        return bar
-            .child(row().key("spacer").grow(1.0))
-            .children(start::status(s, p));
+        return bar.child(row().key("spacer").grow(1.0)).child(
+            row()
+                .key("controls")
+                .gap(20.0)
+                .items_center()
+                .children(start::status(s, p))
+                .child(gear(p)),
+        );
     }
     bar.child(
         widgets::tabs(
@@ -162,12 +167,14 @@ fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
             .items_center()
             .child(not_saved(s, p))
             .child(profile_trigger(s, p))
-            .child(
-                widgets::round("settings", "Settings", 34.0, p)
-                    .on_press(widgets::press(|s: &mut State| s.open_settings()))
-                    .child(icon(&widgets::GEAR, 15.0).color(p.muted)),
-            ),
+            .child(gear(p)),
     )
+}
+
+fn gear(p: Palette) -> El {
+    widgets::round("settings", "Settings", 34.0, p)
+        .on_press(widgets::press(|s: &mut State| s.open_settings()))
+        .child(icon(&widgets::GEAR, 15.0).color(p.muted))
 }
 
 fn profile_trigger(s: &State, p: Palette) -> El {
