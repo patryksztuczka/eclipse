@@ -3,11 +3,11 @@ pub mod keys;
 pub mod lighting;
 pub mod live_test;
 pub mod profile;
+pub mod profile_menu;
 pub mod settings;
 pub mod widgets;
 
-use eclipse_protocol::Profile;
-use rune::{Align, Cx, El, HasPopup, PopupItem, PopupMenu, ScrollSpec, Spring, Tx, col, el, icon, row, text};
+use rune::{Align, Cx, El, HasPopup, ScrollSpec, Spring, col, el, icon, row, text};
 
 use crate::model::{Dialog, Link, Saving, State, Tab};
 use crate::theme::{self, Palette, palette};
@@ -108,6 +108,7 @@ fn page(s: &State, p: Palette, column: f32) -> El {
 fn dialog(s: &State, p: Palette) -> Option<El> {
     Some(match s.dialog.as_ref()? {
         Dialog::Profile { profile, name } => profile::view(s, *profile, name, p),
+        Dialog::ProfileMenu => profile_menu::view(s, p),
         Dialog::Settings => settings::view(s, p),
     })
 }
@@ -163,11 +164,9 @@ fn header(s: &State, p: Palette, traffic_lights: f32) -> El {
         )
 }
 
-const PROFILE_MENU: &str = "profile-menu";
-
 fn profile_trigger(s: &State, p: Palette) -> El {
     if s.snapshot.is_none() {
-        return row().key(PROFILE_MENU);
+        return row().key(profile_menu::TRIGGER);
     }
     let live = s.active() == Some(s.editing);
     let name = s.settings.profile_name(s.editing);
@@ -175,10 +174,12 @@ fn profile_trigger(s: &State, p: Palette) -> El {
         .into_iter()
         .fold(
             row()
-                .key(PROFILE_MENU)
+                .key(profile_menu::TRIGGER)
                 .role("button")
                 .label(format!("Profile: {name}"))
                 .has_popup(HasPopup::Menu)
+                .expanded(s.dialog == Some(Dialog::ProfileMenu))
+                .controls(profile_menu::MENU)
                 .h(34.0)
                 .pl(14.0)
                 .pr(12.0)
@@ -189,62 +190,11 @@ fn profile_trigger(s: &State, p: Palette) -> El {
                 .hover_fill(p.raised),
             El::box_shadow,
         )
-        .on_press(|s: &mut State, tx: &mut Tx| {
-            tx.popup_menu(profile_menu(s), PROFILE_MENU, |s: &mut State, picked, tx| {
-                if let Some(picked) = picked {
-                    pick(s, picked);
-                }
-                widgets::settle(s, tx);
-            });
-        })
+        .on_press(widgets::press(|s: &mut State| s.open_profile_menu()))
         .children(live.then(|| widgets::lit_dot("live", p)))
         .child(text("PROFILE").key("label").font(LABEL).color(p.muted))
         .child(text(name).key("name").font(NAME).color(p.text))
         .child(icon(&widgets::CHEVRON_DOWN, 14.0).color(p.muted))
-}
-
-fn profile_menu(s: &State) -> PopupMenu {
-    let active = s.active();
-    let menu = s
-        .profiles_in_use()
-        .into_iter()
-        .fold(PopupMenu::new(), |menu, profile| {
-            menu.item(
-                PopupItem::new(
-                    format!("use-{}", profile.number()),
-                    s.settings.profile_name(profile),
-                )
-                .checked(active == Some(profile)),
-            )
-        });
-    let free = s.free_profile().is_some();
-    let new = if free {
-        "New profile"
-    } else {
-        "New profile (the keyboard holds 3)"
-    };
-    menu.separator()
-        .item(PopupItem::new("new", new).enabled(free && s.writable()))
-        .item(PopupItem::new(
-            "edit",
-            format!("Edit “{}”…", s.settings.profile_name(s.editing)),
-        ))
-}
-
-fn pick(s: &mut State, picked: &str) {
-    match picked {
-        "new" => s.new_profile(),
-        "edit" => s.edit_profile(s.editing),
-        other => {
-            if let Some(profile) = other
-                .strip_prefix("use-")
-                .and_then(|n| n.parse().ok())
-                .and_then(Profile::new)
-            {
-                s.use_profile(profile);
-            }
-        }
-    }
 }
 
 fn not_saved(s: &State, p: Palette) -> El {

@@ -156,6 +156,7 @@ pub enum Tab {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Dialog {
     Profile { profile: Profile, name: Box<TextEdit> },
+    ProfileMenu,
     Settings,
 }
 
@@ -427,6 +428,10 @@ impl State {
         self.updater.install();
     }
 
+    pub fn open_profile_menu(&mut self) {
+        self.dialog = Some(Dialog::ProfileMenu);
+    }
+
     pub fn open_settings(&mut self) {
         self.dialog = Some(Dialog::Settings);
     }
@@ -545,7 +550,7 @@ impl State {
         let problem = event.problem();
         match event {
             Event::Searching => {
-                if matches!(self.dialog, Some(Dialog::Profile { .. })) {
+                if matches!(self.dialog, Some(Dialog::Profile { .. } | Dialog::ProfileMenu)) {
                     self.close_dialog();
                 }
                 self.link = Link::Searching;
@@ -731,6 +736,15 @@ mod tests {
         assert_eq!(s.profiles_in_use(), Profile::ALL.to_vec());
         s.new_profile();
         assert_eq!(s.free_profile(), None);
+    }
+
+    #[test]
+    fn the_profile_menu_closes_when_the_keyboard_goes_away() {
+        let mut s = connected();
+        s.open_profile_menu();
+        assert_eq!(s.dialog, Some(Dialog::ProfileMenu));
+        s.apply(Event::Searching);
+        assert_eq!(s.dialog, None);
     }
 
     #[test]

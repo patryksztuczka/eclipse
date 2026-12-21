@@ -284,3 +284,32 @@ pub fn handle() -> Sheet {
         ],
     }
 }
+
+pub struct Menu {
+    pub stops: [(f32, Color); 3],
+    pub shadows: [Shadow; 4],
+    pub row: Color,
+    pub button: Color,
+    pub button_ring: Shadow,
+    pub idle: Color,
+}
+
+pub fn menu() -> Menu {
+    Menu {
+        stops: [
+            (0.0, Color::srgb(0x1a1a1a)),
+            (0.45, Color::srgb(0x0e0e0e)),
+            (1.0, Color::srgb(0x090909)),
+        ],
+        shadows: [
+            inset(0.0, 1.0, 0.0, 0.0, 0xffffff2e),
+            ring(0xffffff0f),
+            shadow(0.0, 30.0, 60.0, 0.0, 0x000000f2),
+            shadow(0.0, 0.0, 80.0, 0.0, 0xfff4e20d),
+        ],
+        row: Color::srgba(0xffffff0a),
+        button: Color::srgba(0xffffff0f),
+        button_ring: ring(0xffffff1a),
+        idle: Color::srgb(0xb4b4b1),
+    }
+}
