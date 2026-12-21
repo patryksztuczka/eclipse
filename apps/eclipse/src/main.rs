@@ -18,7 +18,9 @@ mod tray;
 mod updater;
 mod view;
 
-use eclipse_protocol::{ColourSlot, KEYS, Layer, MODELS, PerKeyColours, Recording, Rgb, key_by_id};
+use eclipse_protocol::{
+    ColourSlot, Direction, Effect, KEYS, Layer, Lighting, MODELS, PerKeyColours, Recording, Rgb, key_by_id,
+};
 use rune::{App, AppSpec, Key, KeyEvent, Mods, TextEdit, Tx};
 
 use crate::model::{Link, PerKey, State, Tab};
@@ -157,6 +159,23 @@ fn scene_fn_layer(s: &mut State) {
 fn scene_lighting(s: &mut State) {
     connected(s);
     s.tab = Tab::Lighting;
+    let profile = s.editing;
+    if let Some(snapshot) = s.snapshot.as_mut() {
+        let lighting = Lighting {
+            effect: Effect::WAVE,
+            brightness: 3,
+            speed: 1,
+            direction: Some(Direction::Right),
+            rainbow: false,
+            color: Rgb::new(255, 190, 0),
+        };
+        let debounce = snapshot.timing.debounce_ms;
+        let settings = snapshot
+            .profile(profile)
+            .settings
+            .with_lighting(&lighting, debounce);
+        snapshot.profile_mut(profile).settings = settings;
+    }
 }
 
 fn scene_per_key(s: &mut State) {
