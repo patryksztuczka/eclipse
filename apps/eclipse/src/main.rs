@@ -210,7 +210,13 @@ fn movement_keys_lit() -> PerKeyColours {
 
 fn scene_profile(s: &mut State) {
     connected(s);
-    s.edit_profile(s.editing);
+    let profile = s.editing;
+    if let Some(snapshot) = s.snapshot.as_mut() {
+        let base = presets::with_mac_layout(&snapshot.profile(profile).base);
+        snapshot.profile_mut(profile).base = base;
+    }
+    s.settings.set_name(profile, "Mac");
+    s.edit_profile(profile);
 }
 
 fn scene_profile_menu(s: &mut State) {
@@ -220,6 +226,7 @@ fn scene_profile_menu(s: &mut State) {
 
 fn scene_settings(s: &mut State) {
     connected(s);
+    s.settings.set_auto_switch(true);
     s.open_settings();
 }
 
