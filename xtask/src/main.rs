@@ -197,6 +197,7 @@ fn info_plist(version: &str) -> String {
     <key>CFBundleName</key><string>Eclipse</string>
     <key>CFBundleDisplayName</key><string>Eclipse</string>
     <key>CFBundleExecutable</key><string>eclipse</string>
+    <key>CFBundleIconFile</key><string>Eclipse</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>{version}</string>
     <key>CFBundleVersion</key><string>{version}</string>
@@ -295,7 +296,37 @@ fn assemble(root: &Path, binary: &Path) -> Result<PathBuf, String> {
     )?;
     std::fs::create_dir_all(contents.join("MacOS")).map_err(|e| e.to_string())?;
     std::fs::copy(binary, contents.join("MacOS").join("eclipse")).map_err(|e| e.to_string())?;
+    app_icon(root, &contents.join("Resources"))?;
     Ok(app)
+}
+
+const ICON_SIZES: [u32; 5] = [16, 32, 128, 256, 512];
+
+fn app_icon(root: &Path, resources: &Path) -> Result<(), String> {
+    let source = root.join("apps/eclipse/assets/icon.png");
+    let iconset = root.join("target/bundle/Eclipse.iconset");
+    if iconset.exists() {
+        std::fs::remove_dir_all(&iconset).map_err(|e| e.to_string())?;
+    }
+    std::fs::create_dir_all(&iconset).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(resources).map_err(|e| e.to_string())?;
+    for size in ICON_SIZES {
+        for (scale, suffix) in [(1, ""), (2, "@2x")] {
+            let file = iconset.join(format!("icon_{size}x{size}{suffix}.png"));
+            let px = (size * scale).to_string();
+            output("sips", &["-z", &px, &px, text(&source)?, "--out", text(&file)?])?;
+        }
+    }
+    run(
+        "iconutil",
+        &[
+            "-c",
+            "icns",
+            text(&iconset)?,
+            "-o",
+            text(&resources.join("Eclipse.icns"))?,
+        ],
+    )
 }
 
 fn bundle(root: &Path) -> Result<(), String> {
