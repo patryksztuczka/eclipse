@@ -229,44 +229,6 @@ pub fn button(
     }
 }
 
-pub type Segment = (String, bool, Box<dyn Fn(&mut State)>);
-
-pub fn segmented(key: &str, items: Vec<Segment>, p: Palette) -> El {
-    theme::pill()
-        .into_iter()
-        .fold(
-            row()
-                .key(key.to_owned())
-                .role("radiogroup")
-                .padding(3.0)
-                .gap(2.0)
-                .radius(17.0)
-                .fill(p.panel),
-            El::box_shadow,
-        )
-        .children(items.into_iter().enumerate().map(|(i, (label, on, f))| {
-            let segment = row()
-                .key(format!("{key}-{i}"))
-                .role("radio")
-                .label(label.clone())
-                .checked(on)
-                .h(28.0)
-                .px(14.0)
-                .center()
-                .radius(14.0)
-                .on_press(press(move |s: &mut State| f(s)))
-                .child(text(label).font(PILL).color(if on { p.ink } else { p.muted }));
-            if on {
-                let lit = theme::lit_pill();
-                segment
-                    .fill(lit.stops[1].1)
-                    .radial_gradient([0.5, 0.28], [40.0, 20.0], lit.stops)
-            } else {
-                segment.hover_fill(p.raised)
-            }
-        }))
-}
-
 pub type Tab = (String, String, bool, Box<dyn Fn(&mut State)>);
 
 pub fn tabs(

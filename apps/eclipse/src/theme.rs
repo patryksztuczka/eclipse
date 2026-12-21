@@ -336,3 +336,66 @@ pub fn dialog() -> Case {
 pub fn glow(blur: f32, rgba: u32) -> Shadow {
     shadow(0.0, 0.0, blur, 0.0, rgba)
 }
+
+pub fn led(c: Rgb) -> Color {
+    rgb(c).mix(Color::WHITE, 0.1)
+}
+
+pub fn spectrum(t: f32) -> Color {
+    oklch(0.8, 0.16, 25.0 + 330.0 * t)
+}
+
+pub fn rainbow() -> [(f32, Color); 8] {
+    [
+        (0.0, Color::srgb(0xff0000)),
+        (0.1429, Color::srgb(0xffbe00)),
+        (0.2857, Color::srgb(0x00ff28)),
+        (0.4286, Color::srgb(0x00dcff)),
+        (0.5714, Color::srgb(0x003cff)),
+        (0.7143, Color::srgb(0x9600ff)),
+        (0.8571, Color::srgb(0xff008c)),
+        (1.0, Color::srgb(0xff0000)),
+    ]
+}
+
+pub struct Lamp {
+    pub shadows: [Shadow; 7],
+    pub legend: Color,
+    pub legend_glow: [(f32, Color); 2],
+}
+
+pub fn lamp(c: Color, strength: f32) -> Lamp {
+    let a = |alpha: f32| c.alpha((alpha * strength).min(1.0));
+    let glow = |x: f32, y: f32, blur: f32, spread: f32, alpha: f32, inset: bool| Shadow {
+        x,
+        y,
+        blur,
+        spread,
+        color: a(alpha),
+        inset,
+    };
+    Lamp {
+        shadows: [
+            glow(0.0, 5.0, 18.0, -6.0, 0.5, false),
+            glow(0.0, 6.0, 10.0, -4.0, 0.75, false),
+            glow(0.0, 3.0, 3.0, -1.0, 0.9, false),
+            glow(0.0, 1.5, 0.0, -0.5, 1.0, false),
+            glow(-1.0, -3.0, 2.0, -1.0, 0.3, true),
+            glow(1.0, -3.0, 2.0, -1.0, 0.3, true),
+            glow(0.0, -6.0, 6.0, -5.0, 0.6, true),
+        ],
+        legend: Color::srgb(0xe6e6e3).mix(c, strength.min(1.0)),
+        legend_glow: [(5.0, a(0.65)), (1.0, a(0.9))],
+    }
+}
+
+pub fn swatch_ring(c: Color) -> [Shadow; 3] {
+    [
+        Shadow {
+            color: c.alpha(0.6),
+            ..shadow(0.0, 0.0, 14.0, 3.0, 0)
+        },
+        shadow(0.0, 0.0, 0.0, 3.5, 0xfff8eeff),
+        shadow(0.0, 0.0, 0.0, 2.0, 0x050505ff),
+    ]
+}

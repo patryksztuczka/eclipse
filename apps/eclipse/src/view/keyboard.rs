@@ -1,27 +1,24 @@
 use std::f32::consts::{FRAC_PI_2, PI};
 
-use eclipse_protocol::{
-    Action, ConsumerCode, KEYS, Layer, Layout, PerKeyColours, Rgb, key_by_id, usage_by_id,
-};
-use rune::{El, Icon, TextStyle, col, el, icon, text};
+use eclipse_protocol::{Action, ConsumerCode, KEYS, Layer, Layout, key_by_id, usage_by_id};
+use rune::{Color, El, Icon, TextStyle, col, el, icon, text};
 
 use crate::labels;
 use crate::model::State;
 use crate::presets;
 use crate::settings::Role;
 use crate::tester;
-use crate::theme::{self, Palette, rgb};
+use crate::theme::{self, Palette};
 use crate::view::widgets::{self, BODY};
 
 const GAP: f32 = 4.0;
-const WIDTH_UNITS: f32 = 18.25;
+pub const WIDTH_UNITS: f32 = 18.25;
 const HEIGHT_UNITS: f32 = 6.0;
 const PAD_X: f32 = 18.0;
 const PAD_TOP: f32 = 16.0;
 const PAD_BOTTOM: f32 = 20.0;
 const FN_ROW_GAP: f32 = 8.0;
 const LARGEST_UNIT: f32 = 44.0;
-const TINT: f32 = 0.16;
 
 const LEGEND: TextStyle = TextStyle::new(10.0, 600.0).lh(12.0);
 const LEGEND_TIGHT: TextStyle = TextStyle::new(9.0, 600.0).lh(12.0).tracking(-0.18);
@@ -249,18 +246,30 @@ pub fn view(s: &State, board: Board) -> El {
     )
 }
 
-pub fn colours(p: Palette, role: Role, colours: Option<&PerKeyColours>, board: Board) -> El {
+pub struct Light {
+    pub colour: Option<Color>,
+    pub label: String,
+}
+
+pub fn lit(role: Role, board: Board, strength: f32, light: impl Fn(Cap, usize) -> Light) -> El {
     frame(
         board,
         caps().into_iter().filter_map(|cap| {
             let key = key_by_id(cap.id)?;
-            Some(lit_cap(
-                p,
-                role,
-                board,
-                cap,
-                colours.and_then(|c| c.colour(key.slot)),
-            ))
+            let light = light(cap, key.slot);
+            let legend = usage_by_id(cap.id).map_or_else(
+                || physical_label(cap.id),
+                |u| labels::cap(Action::Key(u.code), role),
+            );
+            let (w, h) = board.size(cap);
+            let tight = tight(board, cap, &legend);
+            let glow = light.colour.map_or(Glow::None, |c| Glow::Lit(c, strength));
+            Some(
+                wall(w, h, false, glow, Legend::Text(legend), tight)
+                    .key(cap.id)
+                    .absolute(board.left(cap), board.top(cap))
+                    .label(light.label),
+            )
         }),
     )
 }
@@ -272,49 +281,12 @@ fn tight(board: Board, cap: Cap, legend: &str) -> bool {
     legend.chars().count() as f32 * LEGEND_ADVANCE > board.size(cap).0 - FACE_INSET
 }
 
-fn lit_cap(p: Palette, role: Role, board: Board, cap: Cap, colour: Option<Rgb>) -> El {
-    let name = physical_label(cap.id);
-    let legend = usage_by_id(cap.id).map_or_else(|| name.clone(), |u| labels::cap(Action::Key(u.code), role));
-    let (w, h) = board.size(cap);
-    let tight = tight(board, cap, &legend);
-    let lit = colour.filter(|c| *c != Rgb::new(0, 0, 0));
-    let face = el()
-        .key(cap.id)
-        .absolute(board.left(cap), board.top(cap))
-        .size(w, h)
-        .radius(8.0)
-        .pt(6.0)
-        .px(if tight { 4.0 } else { 7.0 })
-        .label(match colour {
-            Some(c) => format!("{name}: #{:02x}{:02x}{:02x}", c.r, c.g, c.b),
-            None => name.clone(),
-        })
-        .child(
-            text(legend)
-                .key("legend")
-                .font(if tight { LEGEND_TIGHT } else { LEGEND })
-                .color(p.text),
-        );
-    match lit {
-        Some(c) => face
-            .fill(p.cap.mix(rgb(c), TINT))
-            .border(1.0, p.cap_edge.mix(rgb(c), 0.5))
-            .child(
-                el().key("led")
-                    .absolute(6.0, h - 8.0)
-                    .size(w - 12.0, 3.0)
-                    .radius(1.5)
-                    .fill(rgb(c)),
-            ),
-        None => face.fill(p.cap).border(1.0, p.cap_edge),
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 enum Glow {
     None,
     Selected,
     Held,
+    Lit(Color, f32),
 }
 
 enum Legend {
@@ -344,6 +316,11 @@ fn glyph(action: Action, role: Role) -> Option<&'static Icon> {
 
 fn wall(w: f32, h: f32, light: bool, glow: Glow, legend: Legend, tight: bool) -> El {
     let look = theme::cap_look(light);
+    let lamp = match glow {
+        Glow::Lit(colour, strength) => Some(theme::lamp(colour, strength)),
+        Glow::None | Glow::Selected | Glow::Held => None,
+    };
+    let ink = lamp.as_ref().map_or(look.legend, |l| l.legend);
     let (fw, fh) = (w - 10.0, h - 10.0);
     let face = look
         .face_shadows
@@ -365,29 +342,28 @@ fn wall(w: f32, h: f32, light: bool, glow: Glow, legend: Legend, tight: bool) ->
             El::box_shadow,
         )
         .child(match legend {
-            Legend::Text(legend) => text(legend)
-                .key("legend")
-                .font(if tight { LEGEND_TIGHT } else { LEGEND })
-                .color(look.legend),
+            Legend::Text(legend) => lamp.iter().flat_map(|l| l.legend_glow).fold(
+                text(legend)
+                    .key("legend")
+                    .font(if tight { LEGEND_TIGHT } else { LEGEND })
+                    .color(ink),
+                |t, (blur, colour)| t.text_shadow(0.0, 0.0, blur, colour),
+            ),
             Legend::Glyph(glyph, sub) => col()
                 .key("legend")
                 .w_full()
                 .h_full()
                 .pb(3.0)
                 .items_center()
-                .child(icon(glyph, 13.0).color(look.legend))
+                .child(icon(glyph, 13.0).color(ink))
                 .child(el().key("gap").grow(1.0))
-                .child(
-                    text(sub)
-                        .key("sublegend")
-                        .font(SUBLEGEND)
-                        .color(look.legend.alpha(0.55)),
-                ),
+                .child(text(sub).key("sublegend").font(SUBLEGEND).color(ink.alpha(0.55))),
         });
     let corona = match glow {
         Glow::None => Vec::new(),
         Glow::Selected => theme::selected_corona().to_vec(),
         Glow::Held => theme::held_corona().to_vec(),
+        Glow::Lit(..) => lamp.map(|l| l.shadows.to_vec()).unwrap_or_default(),
     };
     look.wall_shadows
         .into_iter()
