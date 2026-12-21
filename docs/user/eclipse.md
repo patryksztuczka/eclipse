@@ -41,11 +41,11 @@ The picture names modifiers the way the Profile's computer does: Win and Alt on 
 
 The keyboard holds three Profiles. The menu at the top right shows the one it uses now; open it to switch to another. Switching changes the keyboard at once, and the Keys and Lighting tabs then show that Profile.
 
-**New profile** in the same menu takes a free slot and opens it for editing. When all three are in use, the menu says so.
+**New profile** in the same menu takes a free slot and opens it for editing. The menu shows how many slots are free; when all three are in use, **New profile** is dimmed.
 
-**Edit** in the menu opens the Profile you are on:
+The pencil beside a Profile in the menu opens it for editing:
 
-- **Name**: what the menu and the menu bar icon call it. Leave it empty and the Profile is called **Mac** or **Windows** after the computer it is used with, or **Profile 1** to **Profile 3**.
+- **Name**: the large title at the top; type over it to rename. It is what the menu and the menu bar icon call the Profile. Leave it empty and the Profile is called **Mac** or **Windows** after the computer it is used with, or **Profile 1** to **Profile 3**.
 - **Used with**: Windows or Mac. Each one belongs to one Profile.
 - **Mac layout**: puts ⌘ Command next to the space bar and ⌥ Option outside it.
 - **Restore factory keys**: resets both layers of the Profile. Lighting is not touched.
@@ -56,7 +56,7 @@ The name and the computer a Profile is used with are kept on this computer, not 
 ## Typing Polish letters on a Mac
 
 1. Leave the keyboard's own Mac mode off: press Fn + W once. (Fn + M turns it on, and it moves Command onto the right Alt, which breaks Polish letters.)
-2. Pick the Profile you want for the Mac in the menu at the top right, open **Edit**, choose **Mac** under **Used with** and turn on **Mac layout**. Command now sits next to the space bar and Option outside it, as on a Mac keyboard. The right Alt stays Option, so with the macOS **Polski** input source it types `ą ć ę ł ń ó ś ź ż` the same way AltGr does on Windows.
+2. Pick the Profile you want for the Mac in the menu at the top right, press the pencil beside it, choose **Mac** under **Used with** and turn on **Mac layout**. Command now sits next to the space bar and Option outside it, as on a Mac keyboard. The right Alt stays Option, so with the macOS **Polski** input source it types `ą ć ę ł ń ó ś ź ż` the same way AltGr does on Windows.
 3. Mark another Profile as **Windows** and leave its keys alone.
 
 Turn **Mac layout** off to put the two keys back.
@@ -71,7 +71,7 @@ The menu bar icon lists the Profiles in use and switches between them without op
 
 ## Lighting
 
-**Lighting** sets the effect, brightness, speed, direction and colour of the Profile you are editing. Each Profile keeps its own lighting. **Rainbow** cycles through all colours; turn it off to pick one.
+**Lighting** sets the effect, brightness, speed, direction and colour of the Profile you are editing. Each Profile keeps its own lighting. Pick a colour from the swatches, or the rainbow swatch at the end to cycle through all colours. Effects that pick their own colours, such as **Wave**, dim the swatches.
 
 When a Profile uses the **Per key** effect, the Lighting tab reads its key colours from the keyboard and tints each key on the picture in its colour. A key with no colour stays grey. Eclipse cannot change these colours yet, so set them in the vendor's panel. If the keyboard does not answer, the picture stays grey and a line above it says so.
 
@@ -81,4 +81,4 @@ The **Live test** tab on the right edge of the Keys tab opens a panel that lists
 
 ## Restoring the factory layout
 
-**Restore factory keys** in **Edit** resets both layers of one Profile. Lighting is not touched. The first time Eclipse meets your keyboard it saves a copy of everything on it; **Settings** shows the folder.
+**Restore factory keys** in the Profile's editor resets both layers of one Profile. Lighting is not touched. The first time Eclipse meets your keyboard it saves a copy of everything on it; **Settings** shows the folder.
