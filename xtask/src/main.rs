@@ -3,7 +3,7 @@ use std::process::{Command, ExitCode};
 
 mod update;
 
-const SCENES: [&str; 12] = [
+const SCENES: [&str; 13] = [
     "keys",
     "live-test",
     "key-search",
@@ -11,6 +11,7 @@ const SCENES: [&str; 12] = [
     "lighting",
     "per-key",
     "profile",
+    "profile-menu",
     "settings",
     "update-ready",
     "unchecked",

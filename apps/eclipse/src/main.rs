@@ -213,6 +213,11 @@ fn scene_profile(s: &mut State) {
     s.edit_profile(s.editing);
 }
 
+fn scene_profile_menu(s: &mut State) {
+    scene_keys(s);
+    s.open_profile_menu();
+}
+
 fn scene_settings(s: &mut State) {
     connected(s);
     s.open_settings();
@@ -230,7 +235,7 @@ fn scene_unavailable(s: &mut State) {
 
 type Scene = (&'static str, fn(&mut State));
 
-const SCENES: [Scene; 12] = [
+const SCENES: [Scene; 13] = [
     ("keys", scene_keys),
     ("live-test", scene_live_test),
     ("key-search", scene_key_search),
@@ -238,6 +243,7 @@ const SCENES: [Scene; 12] = [
     ("lighting", scene_lighting),
     ("per-key", scene_per_key),
     ("profile", scene_profile),
+    ("profile-menu", scene_profile_menu),
     ("settings", scene_settings),
     ("update-ready", scene_update_ready),
     ("unchecked", scene_unchecked),

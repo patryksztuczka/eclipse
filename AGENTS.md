@@ -36,7 +36,7 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 | `cargo xtask update-key <file>` | makes a new update signing key: the secret to `<file>`, the public half to `apps/eclipse/update-key.pub`. Only when replacing a lost or leaked key ([root ADR 0005](docs/internals/system/adr/0005-update-in-place-from-signed-github-releases.md)) |
 | `cargo run -p eclipse -- --tree target/tree.json --scene keys` | writes the accessibility tree of a scene to `target/tree.json`, for checking keys, labels and roles |
 
-The scenes are `keys`, `live-test`, `key-search`, `fn-layer`, `lighting`, `per-key`, `profile`, `settings`, `update-ready`, `unchecked`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
+The scenes are `keys`, `live-test`, `key-search`, `fn-layer`, `lighting`, `per-key`, `profile`, `profile-menu`, `settings`, `update-ready`, `unchecked`, `searching` and `unavailable` (`apps/eclipse/src/main.rs`). Build the change, then run `cargo xtask verify`, plus `cargo xtask snap` and a look at the pictures when you touched the UI.
 
 ## Where things go
 
