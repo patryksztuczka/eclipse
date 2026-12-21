@@ -6,6 +6,16 @@ Eclipse sets up a Dark Project keyboard over its USB cable. Everything you chang
 
 Download `Eclipse-<version>.dmg` from the project's GitHub Releases, open it and drag Eclipse to Applications. It runs on macOS 13 or later, on Apple silicon and Intel Macs. Open it from Applications; the first time, macOS asks whether to open an app downloaded from the internet.
 
+## Connecting the keyboard
+
+Plug the keyboard into the computer with its USB cable. Until it shows up, Eclipse shows an eclipse over a darkened keyboard and **Searching USB** at the top right. Within a second of the keyboard connecting, its keys, lighting and Profiles open.
+
+If it does not show up, click **Not showing up?** for three things to try. Use a data cable, because some USB-C cables only charge. Plug it straight into the computer, not into a hub or a monitor. Or unplug it, wait a moment and plug it back in.
+
+When the keyboard goes away while Eclipse is open, the window says **The keyboard went dark.** Plug it back in and you are where you left off, since everything you changed is already on the keyboard. **Details** shows when it was lost and what the computer reported.
+
+If Eclipse cannot reach USB devices at all, it says so and shows the reason. Quit Eclipse and open it again; if that does not help, restart the computer.
+
 ## Updates
 
 Eclipse looks for a new version when it starts and every six hours after that, downloads it and checks that it comes from this project. **Settings** shows the version you run. When a new one is ready, **Restart to update** there or in the menu bar icon's menu installs it and starts Eclipse again. If Eclipse was opened at login, the new version starts in the menu bar without a window, as at login. **Check for updates** looks right away.
