@@ -4,6 +4,7 @@ description = "Talks to a Dark Project keyboard over HID: finds it, sends reques
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [dependencies]
 eclipse-protocol.workspace = true

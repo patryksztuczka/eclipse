@@ -4,6 +4,7 @@ description = "Commands and records of the configuration protocol of Dark Projec
 version.workspace = true
 edition.workspace = true
 publish.workspace = true
+license.workspace = true
 
 [lints]
 workspace = true

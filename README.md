@@ -107,6 +107,10 @@ cargo xtask snap         # picture of every screen, no keyboard needed
 
 Start with [Development](docs/operations/development.md), the [protocol notes](docs/internals/keyboard/protocol.md) and [AGENTS.md](AGENTS.md). Everything else is in the [docs index](docs/README.md).
 
+## License
+
+[MIT](LICENSE). The bundled Geist fonts are under the [SIL Open Font License](apps/eclipse/assets/fonts/OFL.txt).
+
 ---
 
 Eclipse is an independent project. It is not made or endorsed by Dark Project.
