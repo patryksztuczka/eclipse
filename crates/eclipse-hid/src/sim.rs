@@ -20,7 +20,13 @@ pub struct SimulatedPort {
 
 #[derive(Debug)]
 pub struct Frozen<'a> {
-    _keyboard: MutexGuard<'a, Keyboard>,
+    keyboard: MutexGuard<'a, Keyboard>,
+}
+
+impl Frozen<'_> {
+    pub fn unplug(mut self) {
+        self.keyboard.plugged_in = None;
+    }
 }
 
 impl SimulatedPort {
@@ -52,7 +58,7 @@ impl SimulatedPort {
 
     pub fn freeze(&self) -> Frozen<'_> {
         Frozen {
-            _keyboard: self.lock(),
+            keyboard: self.lock(),
         }
     }
 
