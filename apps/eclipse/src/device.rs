@@ -1,4 +1,6 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -17,7 +19,7 @@ const TICK: Duration = Duration::from_millis(700);
 
 #[derive(Debug)]
 enum Command {
-    Write(Write),
+    Write(Write, u64),
     ReadPerKeyColours(Profile, ColourSlot),
 }
 
@@ -83,17 +85,20 @@ pub enum Event {
     Lost(String),
     BackupFailed(String),
     ActiveProfile(Option<Profile>),
-    WriteRefused(Refusal),
+    WriteRefused(Refusal, u64),
+    NotWritten,
     KeymapStored {
         profile: Profile,
         layer: Layer,
         keymap: Keymap,
         verified: bool,
+        revision: u64,
     },
     SettingsStored {
         profile: Profile,
         settings: ProfileSettings,
         verified: bool,
+        revision: u64,
     },
     PerKeyColours {
         profile: Profile,
@@ -109,7 +114,8 @@ impl Event {
             Event::Unreadable(reason) => Some(format!("Could not read the keyboard: {reason}")),
             Event::Lost(reason) => Some(format!("Lost the keyboard: {reason}")),
             Event::BackupFailed(reason) => Some(format!("Could not write a backup: {reason}")),
-            Event::WriteRefused(refusal) => Some(refusal.notice()),
+            Event::WriteRefused(refusal, _) => Some(refusal.notice()),
+            Event::NotWritten => Some("The keyboard went away before the last change was saved".to_owned()),
             Event::KeymapStored {
                 profile,
                 layer,
@@ -147,11 +153,14 @@ impl Event {
 #[derive(Debug, Clone)]
 pub struct Worker {
     tx: Sender<Command>,
+    revision: Arc<AtomicU64>,
 }
 
 impl Worker {
-    pub fn write(&self, write: Write) {
-        self.send(Command::Write(write));
+    pub fn write(&self, write: Write) -> u64 {
+        let revision = self.revision.fetch_add(1, Ordering::Relaxed) + 1;
+        self.send(Command::Write(write, revision));
+        revision
     }
 
     pub fn read_per_key_colours(&self, profile: Profile, slot: ColourSlot) {
@@ -200,7 +209,10 @@ fn start<P: Port>(
     if let Err(e) = spawned {
         crate::log::line(&format!("Could not start the keyboard worker: {e}"));
     }
-    Worker { tx }
+    Worker {
+        tx,
+        revision: Arc::default(),
+    }
 }
 
 struct Session<P> {
@@ -244,16 +256,28 @@ impl<P: Port> Session<P> {
                 Err(RecvTimeoutError::Disconnected) => return,
             };
             if let Some(open) = connection.as_mut() {
+                let mut commands = commands.into_iter();
+                let mut unwritten = false;
                 let outcome = commands
-                    .into_iter()
-                    .try_for_each(|c| handle(open, c, report))
+                    .try_for_each(|command| {
+                        unwritten = matches!(command, Command::Write(..));
+                        handle(open, command, report)?;
+                        unwritten = false;
+                        Ok(())
+                    })
                     .and_then(|()| poll_active(open, report));
                 if let Err(e) = outcome {
                     report(Event::Lost(e.to_string()));
+                    if unwritten || commands.any(|c| matches!(c, Command::Write(..))) {
+                        report(Event::NotWritten);
+                    }
                     connection = None;
                     shown = None;
                 }
                 continue;
+            }
+            if commands.iter().any(|c| matches!(c, Command::Write(..))) {
+                report(Event::NotWritten);
             }
             let absence = match self.port.open() {
                 Ok(Some(keyboard)) => {
@@ -331,10 +355,10 @@ fn handle<T: Transport>(
     report: &mut impl FnMut(Event),
 ) -> Result<(), Error> {
     match command {
-        Command::Write(write) => {
+        Command::Write(write, revision) => {
             let requests = write.requests();
             if let Some(refusal) = Refusal::of(&connection.identity, &requests) {
-                report(Event::WriteRefused(refusal));
+                report(Event::WriteRefused(refusal, revision));
                 return Ok(());
             }
             let fn_layer = match &write {
@@ -351,7 +375,7 @@ fn handle<T: Transport>(
             for request in requests.iter().chain(&fn_layer) {
                 connection.keyboard.send(request)?;
             }
-            read_back(connection, write, report)
+            read_back(connection, write, revision, report)
         }
         Command::ReadPerKeyColours(profile, slot) => {
             let colours = read_per_key_colours(&connection.keyboard, profile, slot);
@@ -378,6 +402,7 @@ fn read_per_key_colours(
 fn read_back<T: Transport>(
     connection: &mut Connection<T>,
     write: Write,
+    revision: u64,
     report: &mut impl FnMut(Event),
 ) -> Result<(), Error> {
     let keyboard = &connection.keyboard;
@@ -390,6 +415,7 @@ fn read_back<T: Transport>(
                 layer,
                 keymap: stored,
                 verified,
+                revision,
             });
         }
         Write::Settings(profile, settings) => {
@@ -399,6 +425,7 @@ fn read_back<T: Transport>(
                 profile,
                 settings: stored,
                 verified,
+                revision,
             });
         }
         Write::Select(_) => {
@@ -431,11 +458,11 @@ fn coalesce(first: Command, rx: &Receiver<Command>) -> Vec<Command> {
 
 fn same_target(a: &Command, b: &Command) -> bool {
     match (a, b) {
-        (Command::Write(Write::Keymap(p1, l1, _)), Command::Write(Write::Keymap(p2, l2, _))) => {
+        (Command::Write(Write::Keymap(p1, l1, _), _), Command::Write(Write::Keymap(p2, l2, _), _)) => {
             p1 == p2 && l1 == l2
         }
-        (Command::Write(Write::Settings(p1, _)), Command::Write(Write::Settings(p2, _))) => p1 == p2,
-        (Command::Write(Write::Select(_)), Command::Write(Write::Select(_))) => true,
+        (Command::Write(Write::Settings(p1, _), _), Command::Write(Write::Settings(p2, _), _)) => p1 == p2,
+        (Command::Write(Write::Select(_), _), Command::Write(Write::Select(_), _)) => true,
         _ => false,
     }
 }
@@ -593,6 +620,7 @@ mod tests {
                 layer: Layer::Base,
                 keymap: stored,
                 verified: true,
+                ..
             } if p == profile(1) => assert_eq!(stored, keymap),
             other => panic!("expected a verified keymap, got {other:?}"),
         }
@@ -637,6 +665,7 @@ mod tests {
                 profile: p,
                 settings,
                 verified: true,
+                ..
             } if p == profile(3) => assert_eq!(settings.lighting(), solid),
             other => panic!("expected verified lighting, got {other:?}"),
         }
@@ -717,14 +746,14 @@ mod tests {
         rig.worker
             .write(Write::Keymap(profile(1), Layer::Base, Box::new(keymap)));
         match rig.next() {
-            Event::WriteRefused(refusal) => assert_eq!(
-                Event::WriteRefused(refusal).problem().as_deref(),
+            Event::WriteRefused(refusal, _) => assert_eq!(
+                Event::WriteRefused(refusal, 0).problem().as_deref(),
                 Some("Eclipse has not been tested with Onionite V2 Stealth yet, so it only reads it.")
             ),
             other => panic!("expected a refused write, got {other:?}"),
         }
         rig.worker.write(Write::Select(profile(1)));
-        assert!(matches!(rig.next(), Event::WriteRefused(_)));
+        assert!(matches!(rig.next(), Event::WriteRefused(..)));
         assert_eq!(
             &stored_keymap(&rig, 1, Layer::Base),
             fixture_snapshot().profile(profile(1)).keymap(Layer::Base)
@@ -770,7 +799,7 @@ mod tests {
             Box::new(space_in_red()),
         ));
         match rig.next() {
-            Event::WriteRefused(refusal) => assert_eq!(refusal, Refusal::UncheckedCommand(0x0a)),
+            Event::WriteRefused(refusal, _) => assert_eq!(refusal, Refusal::UncheckedCommand(0x0a)),
             other => panic!("expected a refused write, got {other:?}"),
         }
         assert_eq!(
@@ -894,7 +923,7 @@ mod tests {
         for (write, command) in writes {
             rig.worker.write(write);
             match rig.next() {
-                Event::WriteRefused(refusal) => assert_eq!(refusal, Refusal::UncheckedCommand(command)),
+                Event::WriteRefused(refusal, _) => assert_eq!(refusal, Refusal::UncheckedCommand(command)),
                 other => panic!("expected a refused write, got {other:?}"),
             }
         }
@@ -985,5 +1014,23 @@ mod tests {
         let later = take_backups(&dir);
         std::fs::remove_dir_all(&dir).ok();
         assert_eq!(later, Vec::<Vec<String>>::new());
+    }
+
+    #[test]
+    fn a_change_cut_off_by_unplugging_is_reported() {
+        let rig = Rig::connected();
+        {
+            let frozen = rig.port.freeze();
+            thread::sleep(Duration::from_millis(50));
+            let keymap = remapped(1, Layer::Base, "AltLeft", Action::Key(0x04));
+            rig.worker
+                .write(Write::Keymap(profile(1), Layer::Base, Box::new(keymap)));
+            frozen.unplug();
+        }
+        let events = rig.quiet_for(Duration::from_millis(100));
+        assert!(
+            events.iter().any(|event| matches!(event, Event::NotWritten)),
+            "{events:?}"
+        );
     }
 }
