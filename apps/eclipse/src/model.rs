@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use eclipse_protocol::{
-    Action, ColourSlot, Keymap, Layer, Layout, Model, PerKeyColours, Profile, ProfileSettings, Recording,
-    Request, Timing, factory_keymap,
+    Action, ColourSlot, Effect, Keymap, Layer, Layout, Lighting, Model, PerKeyColours, Profile,
+    ProfileSettings, Recording, Request, Timing, factory_keymap,
 };
 use rune::{AppHandle, LocalTime, TextEdit, Tray};
 
@@ -300,6 +300,7 @@ pub struct State {
     pub tray: Arc<Mutex<Option<Tray>>>,
     pub updater: Updater,
     pub login: Login,
+    pub designs: BTreeMap<Profile, ColourSlot>,
 }
 
 impl std::fmt::Debug for State {
@@ -344,6 +345,7 @@ impl State {
             tray: Arc::new(Mutex::new(None)),
             updater: Updater::showing(Update::Off),
             login: Login::default(),
+            designs: BTreeMap::new(),
         }
     }
 
@@ -409,6 +411,27 @@ impl State {
             self.writes.sent(Record::keymap(profile, layer), revision);
             self.saving = self.writes.saving();
         }
+    }
+
+    pub fn change_lighting(&mut self, f: impl Fn(&mut Lighting)) {
+        let Some(snapshot) = &self.snapshot else { return };
+        let settings = snapshot.profile(self.editing).settings.clone();
+        let debounce = snapshot.timing.debounce_ms;
+        let mut lighting = settings.lighting();
+        if let Some(design) = settings.colour_slot() {
+            self.designs.insert(self.editing, design);
+        }
+        f(&mut lighting);
+        let directions = lighting.effect.directions();
+        if lighting.direction.is_none_or(|d| !directions.contains(&d)) {
+            lighting.direction = directions.first().copied();
+        }
+        let changed = settings.with_lighting(&lighting, debounce);
+        let changed = match self.designs.get(&self.editing) {
+            Some(design) if lighting.effect == Effect::PER_KEY => changed.with_per_key(*design),
+            _ => changed,
+        };
+        self.write_settings(self.editing, changed);
     }
 
     pub fn write_settings(&mut self, profile: Profile, settings: ProfileSettings) {
@@ -637,6 +660,7 @@ impl State {
                 self.reveal = None;
                 self.notice = None;
                 self.saving = self.writes.reconnected();
+                self.designs.clear();
                 self.per_key.clear();
             }
             Event::Lost(reason) => {
@@ -908,6 +932,18 @@ mod tests {
         s.apply(Event::Unavailable("HID: no such device".into()));
         assert!(s.snapshot.is_none());
         assert!(!s.writable());
+    }
+
+    #[test]
+    fn leaving_per_key_and_coming_back_shows_the_same_design() {
+        let mut s = connected();
+        let third = ColourSlot::ALL[2];
+        let per_key = fixture_snapshot().profile(s.editing).settings.with_per_key(third);
+        s.write_settings(s.editing, per_key);
+        s.change_lighting(|l| l.effect = Effect::SOLID);
+        assert_eq!(s.colour_slot(), None);
+        s.change_lighting(|l| l.effect = Effect::PER_KEY);
+        assert_eq!(s.colour_slot(), Some(third));
     }
 
     #[test]
