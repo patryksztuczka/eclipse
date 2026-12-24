@@ -26,6 +26,8 @@ use rune::{App, AppSpec, Key, KeyEvent, LocalTime, Mods, TextEdit, Tx};
 use crate::model::{Link, Lost, PerKey, Reveal, State, Tab};
 use crate::settings::Settings;
 
+const BACKGROUND: &str = "--background";
+
 const HEADLESS_FLAGS: [&str; 10] = [
     "--snap",
     "--tree",
@@ -81,6 +83,13 @@ fn on_key(s: &mut State, ev: &KeyEvent, tx: &mut Tx) -> bool {
         _ => return false,
     }
     true
+}
+
+fn on_focus(s: &mut State, focused: bool, tx: &mut Tx) {
+    if focused && s.dialog == Some(model::Dialog::Settings) {
+        login::refresh(s);
+    }
+    focus_the_tester(s, focused, tx);
 }
 
 fn focus_the_tester(s: &mut State, focused: bool, tx: &mut Tx) {
@@ -304,8 +313,8 @@ fn main() {
     let mut app = App::new(spec)
         .titlebar(rune::Titlebar::new(view::HEADER_HEIGHT))
         .keep_running()
-        .on_focus(focus_the_tester);
-    let background = std::env::args().any(|a| a == "--background");
+        .on_focus(on_focus);
+    let background = std::env::args().any(|a| a == BACKGROUND);
     if background {
         app = app.windowless();
     }
