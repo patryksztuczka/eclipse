@@ -26,7 +26,7 @@ If Eclipse cannot replace itself, for example when you opened it straight from t
 
 Eclipse recognises the Dark Project keyboards that the vendor's own panel drives: Onionite, Violet, Midnight, Daylight, Bushido, Celestial, Delta and Fuji.
 
-So far Eclipse has been tried only on the Onionite V2. With any other model it reads and shows everything but changes nothing on the keyboard, and a yellow box says so. It does not switch Profiles on such a keyboard either. It cannot draw ISO keyboards yet, so the Keys tab shows no picture for them.
+So far Eclipse has been tried only on the Onionite V2 and the Fuji 87 ANSI UA. With any other model it reads and shows everything but changes nothing on the keyboard, and a yellow box says so. It does not switch Profiles on such a keyboard either. It cannot draw ISO keyboards yet, so the Keys tab shows no picture for them.
 
 ## Keys
 
