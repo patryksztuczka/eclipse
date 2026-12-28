@@ -4,7 +4,7 @@ This file is the repo law for agents and contributors: what the project is for, 
 
 ## Project thesis
 
-Eclipse is a desktop panel for Dark Project keyboards of the vendor's common family, and it replaces the vendor's web panel. It is verified on the Onionite V2. It remaps keys on both layers of each Profile, sets the lighting, and lets one keyboard move between a Windows PC and a Mac without Karabiner: each computer gets a Profile, and the app selects it when the keyboard connects. It talks to the keyboard directly over HID, and everything it changes is stored on the keyboard.
+Eclipse is a desktop panel for Dark Project keyboards of the vendor's common family, and it replaces the vendor's web panel. It is verified on the Onionite V2 and the Fuji 87 ANSI UA. It remaps keys on both layers of each Profile, sets the lighting, and lets one keyboard move between a Windows PC and a Mac without Karabiner: each computer gets a Profile, and the app selects it when the keyboard connects. It talks to the keyboard directly over HID, and everything it changes is stored on the keyboard.
 
 It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](https://github.com/anomalyco/rune) app with a menu bar icon ([root ADR 0001](docs/internals/system/adr/0001-a-native-rust-app-on-rune.md)).
 
@@ -26,7 +26,7 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 | --- | --- |
 | `cargo run -p eclipse` | opens the panel; it finds the keyboard within a second of it being plugged in |
 | `cargo run -p eclipse -- --background` | starts in the menu bar without a window, as the login item does |
-| `cargo run -p eclipse-hid --example read` | prints everything the keyboard stores; reads only |
+| `cargo run -p eclipse-hid --example read` | prints the settings of every Profile and the keys changed from the factory; reads only |
 | `cargo xtask verify` | `cargo fmt --check`, the comment check, `cargo clippy -D warnings` and `cargo test`: the same steps as CI. The pre-push hook runs it |
 | `cargo xtask snap` | renders every UI scene from the recorded replies to `target/snaps/*.png`, without a window or a keyboard |
 | `cargo xtask comments` | fails on a prose comment |

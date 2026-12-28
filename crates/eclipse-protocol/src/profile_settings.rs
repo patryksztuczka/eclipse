@@ -1,6 +1,6 @@
 use crate::lighting::{Direction, Effect, LINEAR, Lighting, MAX_LEVEL, ROTARY, Rgb};
 use crate::per_key::ColourSlot;
-use crate::request::PAYLOAD_LEN;
+use crate::request::{PAYLOAD_LEN, Profile};
 
 const EFFECT: usize = 8;
 const BRIGHTNESS: usize = 9;
@@ -31,6 +31,12 @@ impl ProfileSettings {
         self.bytes[1]
     }
 
+    pub(crate) fn stored_in(&self, profile: Profile) -> ProfileSettings {
+        let mut bytes = self.bytes;
+        bytes[1] = profile.number();
+        ProfileSettings { bytes }
+    }
+
     pub fn lighting(&self) -> Lighting {
         let wire = self.bytes[EFFECT];
         let effect = Effect::from_wire(wire).unwrap_or(Effect::WAVE);
@@ -46,8 +52,22 @@ impl ProfileSettings {
             speed: SPEED_BASE.saturating_sub(self.bytes[SPEED + e]).min(MAX_LEVEL),
             direction,
             rainbow: self.bytes[MULTICOLOR + e] == MULTICOLOR_ON,
-            color: Rgb::new(self.bytes[RED], self.bytes[GREEN], self.bytes[BLUE]),
+            color: self.color(self.color_in_use(effect)),
         }
+    }
+
+    fn color_in_use(&self, effect: Effect) -> u8 {
+        let index = self.bytes[MULTICOLOR + usize::from(effect.wire())];
+        if effect == Effect::PER_KEY || index >= MULTICOLOR_ON {
+            0
+        } else {
+            index
+        }
+    }
+
+    fn color(&self, index: u8) -> Rgb {
+        let i = usize::from(index);
+        Rgb::new(self.bytes[RED + i], self.bytes[GREEN + i], self.bytes[BLUE + i])
     }
 
     pub fn colour_slot(&self) -> Option<ColourSlot> {
@@ -70,7 +90,13 @@ impl ProfileSettings {
         bytes[EFFECT] = lighting.effect.wire();
         bytes[BRIGHTNESS + e] = lighting.brightness.min(MAX_LEVEL);
         bytes[SPEED + e] = SPEED_BASE - lighting.speed.min(MAX_LEVEL);
-        bytes[MULTICOLOR + e] = if lighting.rainbow { MULTICOLOR_ON } else { 0 };
+        let in_use = self.color_in_use(lighting.effect);
+        let index = if !lighting.rainbow && self.color(in_use) == lighting.color {
+            in_use
+        } else {
+            0
+        };
+        bytes[MULTICOLOR + e] = if lighting.rainbow { MULTICOLOR_ON } else { index };
         match lighting.direction {
             Some(d @ (Direction::Clockwise | Direction::CounterClockwise)) => {
                 bytes[ROTARY_DIRECTION] = position(&ROTARY, d);
@@ -87,9 +113,10 @@ impl ProfileSettings {
             MULTICOLOR_ON
         };
         bytes[DEBOUNCE] = debounce;
-        bytes[RED] = lighting.color.r;
-        bytes[GREEN] = lighting.color.g;
-        bytes[BLUE] = lighting.color.b;
+        let i = usize::from(index);
+        bytes[RED + i] = lighting.color.r;
+        bytes[GREEN + i] = lighting.color.g;
+        bytes[BLUE + i] = lighting.color.b;
         ProfileSettings { bytes }
     }
 

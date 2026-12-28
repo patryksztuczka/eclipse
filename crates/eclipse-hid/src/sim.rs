@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use eclipse_protocol::{Model, Reply, Request, Simulator};
+use eclipse_protocol::{Model, Profile, Reply, Request, Simulator};
 
 use crate::{Error, Port, Transport};
 
@@ -26,6 +26,10 @@ pub struct Frozen<'a> {
 impl Frozen<'_> {
     pub fn unplug(mut self) {
         self.keyboard.plugged_in = None;
+    }
+
+    pub fn select(mut self, profile: Profile) {
+        self.keyboard.simulator.answer(&Request::SelectProfile(profile));
     }
 }
 
