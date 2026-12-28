@@ -1,4 +1,5 @@
 mod device;
+mod instance;
 mod labels;
 mod log;
 mod login;
@@ -302,6 +303,13 @@ fn scene_update_ready(s: &mut State) {
 
 fn main() {
     updater::intercept();
+    let background = std::env::args().any(|a| a == BACKGROUND);
+    if !headless() {
+        log::keep_in(settings::log_file());
+        if !instance::is_the_first() && background {
+            return;
+        }
+    }
     let spec = AppSpec {
         scenes: &SCENES,
         on_key: Some(on_key),
@@ -314,12 +322,10 @@ fn main() {
         .titlebar(rune::Titlebar::new(view::HEADER_HEIGHT))
         .keep_running()
         .on_focus(on_focus);
-    let background = std::env::args().any(|a| a == BACKGROUND);
     if background {
         app = app.windowless();
     }
     if !headless() {
-        log::keep_in(settings::log_file());
         let handle = app.handle();
         let slot = tray::install(handle.clone());
         let worker_app = handle.clone();

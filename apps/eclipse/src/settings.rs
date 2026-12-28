@@ -178,6 +178,10 @@ pub fn log_file() -> Option<PathBuf> {
     folder(&Prefs::open(APP_ID)).map(|dir| dir.join("eclipse.log"))
 }
 
+pub fn lock_file() -> Option<PathBuf> {
+    folder(&Prefs::open(APP_ID)).map(|dir| dir.join("eclipse.lock"))
+}
+
 fn folder(prefs: &Prefs) -> Option<PathBuf> {
     prefs.path().and_then(Path::parent).map(Path::to_path_buf)
 }
