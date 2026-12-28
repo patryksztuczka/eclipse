@@ -4,7 +4,7 @@
 
 The `CI OK` job fails when any of them failed or was cancelled, so a branch rule can require that one job instead of each platform.
 
-`.github/workflows/release.yml` runs on a `v*` tag: it builds, signs and notarizes the macOS disk image and publishes the GitHub Release ([Release](release.md)).
+`.github/workflows/release.yml` runs on a `v*` tag: it builds, signs and notarizes the macOS disk image, builds the Linux packages and publishes the GitHub Release ([Release](release.md)).
 
 `.github/workflows/pr-title.yml` checks that a pull request title is a Conventional Commit subject.
 

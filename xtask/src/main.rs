@@ -388,6 +388,66 @@ fn linux_bundle(root: &Path) -> Result<(), String> {
         ],
     )?;
     eprintln!("xtask: {} and {}", tree.display(), archive.display());
+    if Path::new("/usr/bin/dpkg-deb").exists() {
+        debian_package(&bundle, &tree)?;
+    }
+    Ok(())
+}
+
+const DEBIAN_POSTINST: &str = "#!/bin/sh
+set -e
+if [ -d /run/udev ]; then
+    udevadm control --reload || true
+    udevadm trigger --subsystem-match=hidraw || true
+fi
+";
+
+fn debian_arch(arch: &str) -> &str {
+    match arch {
+        "x86_64" => "amd64",
+        "aarch64" => "arm64",
+        other => other,
+    }
+}
+
+fn debian_control(version: &str, arch: &str) -> String {
+    format!(
+        "Package: eclipse-panel
+Version: {version}
+Architecture: {}
+Maintainer: Patryk Sztuczka <patryksztuczka@users.noreply.github.com>
+Section: utils
+Priority: optional
+Homepage: {}
+Depends: libc6 (>= 2.35), libgcc-s1, libudev1, libwayland-client0, libxkbcommon0, libxkbcommon-x11-0, libxcb1, libfontconfig1
+Recommends: mesa-vulkan-drivers
+Description: Keyboard software for Dark Project keyboards
+ Remaps keys, sets the lighting and switches profiles. The changes are stored
+ on the keyboard.
+",
+        debian_arch(arch),
+        env!("CARGO_PKG_REPOSITORY")
+    )
+}
+
+fn debian_package(bundle: &Path, tree: &Path) -> Result<(), String> {
+    let (version, arch) = (env!("CARGO_PKG_VERSION"), std::env::consts::ARCH);
+    let control = tree.join("DEBIAN");
+    std::fs::create_dir_all(&control).map_err(|e| format!("{}: {e}", control.display()))?;
+    let write = |name: &str, text: &str| -> Result<PathBuf, String> {
+        let path = control.join(name);
+        std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+        Ok(path)
+    };
+    write("control", &debian_control(version, arch))?;
+    make_executable(&write("postinst", DEBIAN_POSTINST)?)?;
+    let package = bundle.join(format!("eclipse-panel_{version}_{}.deb", debian_arch(arch)));
+    run(
+        "dpkg-deb",
+        &["--root-owner-group", "--build", text(tree)?, text(&package)?],
+    )?;
+    std::fs::remove_dir_all(&control).map_err(|e| format!("{}: {e}", control.display()))?;
+    eprintln!("xtask: {}", package.display());
     Ok(())
 }
 

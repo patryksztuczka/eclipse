@@ -1,0 +1,15 @@
+pkgname=eclipse-panel
+pkgver=$(sed -n 's/^version = "\(.*\)"/\1/p' "${startdir:-.}/../../Cargo.toml" | head -1)
+pkgrel=1
+pkgdesc='Keyboard software for Dark Project keyboards: remap keys, set the lighting, switch profiles'
+arch=(x86_64)
+url='https://github.com/patryksztuczka/eclipse'
+license=(MIT OFL-1.1)
+depends=(gcc-libs glibc systemd-libs libxkbcommon libxkbcommon-x11 libxcb wayland fontconfig hicolor-icon-theme)
+optdepends=('vulkan-driver: draw the window on the GPU')
+options=(!strip !debug)
+install=eclipse-panel.install
+
+package() {
+  cp -r "$startdir/../../target/bundle/eclipse-panel/usr" "$pkgdir/"
+}

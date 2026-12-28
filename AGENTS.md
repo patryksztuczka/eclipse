@@ -31,7 +31,7 @@ It is Rust end to end: a pure protocol crate, a thin hidapi crate, and a [Rune](
 | `cargo xtask snap` | renders every UI scene from the recorded replies to `target/snaps/*.png`, without a window or a keyboard |
 | `cargo xtask comments` | fails on a prose comment |
 | `cargo xtask setup` | installs the `commit-msg` and `pre-push` Git hooks |
-| `cargo xtask bundle` | Linux: a release build with its desktop entry, icons and udev rule in `target/bundle/eclipse-panel/usr`, and the same as a `.tar.gz`. macOS: a release build packed as `target/bundle/Eclipse.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
+| `cargo xtask bundle` | Linux: a release build with its desktop entry, icons and udev rule in `target/bundle/eclipse-panel/usr`, the same as a `.tar.gz`, and as a `.deb` where `dpkg-deb` is installed. macOS: a release build packed as `target/bundle/Eclipse.app`, ad-hoc signed, with the LaunchAgent that Open at login registers |
 | `cargo xtask release` | macOS: a universal `Eclipse-<version>.dmg`, signed with Developer ID, notarized and stapled ([docs/operations/release.md](docs/operations/release.md)). The tag workflow runs it; locally it needs the certificate and the notary profile |
 | `cargo xtask update-key <file>` | makes a new update signing key: the secret to `<file>`, the public half to `apps/eclipse/update-key.pub`. Only when replacing a lost or leaked key ([root ADR 0005](docs/internals/system/adr/0005-update-in-place-from-signed-github-releases.md)) |
 | `cargo run -p eclipse -- --tree target/tree.json --scene keys` | writes the accessibility tree of a scene to `target/tree.json`, for checking keys, labels and roles |

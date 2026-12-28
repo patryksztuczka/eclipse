@@ -6,7 +6,7 @@ Eclipse sets up a Dark Project keyboard over its USB cable. Everything you chang
 
 Download `Eclipse-<version>.dmg` from the project's GitHub Releases, open it and drag Eclipse to Applications. It runs on macOS 13 or later, on Apple silicon and Intel Macs. Open it from Applications; the first time, macOS asks whether to open an app downloaded from the internet.
 
-On Linux there is no download yet. On Arch Linux and its relatives, build the package: `git clone https://github.com/patryksztuczka/eclipse`, then `makepkg -si` in `eclipse/packaging/arch`. It adds Eclipse to the app launcher, the `eclipse-panel` command, and the rule that lets your account reach the keyboard. A Linux build does not update itself; build the package again for a new version.
+On Linux, download the `.deb` from the [latest release](https://github.com/patryksztuczka/eclipse/releases/latest) and install it with `sudo apt install ./eclipse-panel_*_amd64.deb`. On Arch Linux and its relatives, download the `.pkg.tar.zst` and install it with `sudo pacman -U eclipse-panel-*-x86_64.pkg.tar.zst`. Both add Eclipse to the app launcher, the `eclipse-panel` command, and the rule that lets your account reach the keyboard. A Linux build does not update itself. Install the new package for a new version.
 
 ## Connecting the keyboard
 
@@ -16,7 +16,7 @@ If it does not show up, click **Not showing up?** for three things to try. Use a
 
 When the keyboard goes away while Eclipse is open, the window says **The keyboard went dark.** Plug it back in and you are where you left off, since everything you changed is already on the keyboard. **Details** shows when it was lost and what the computer reported.
 
-On Linux the window may say **Linux is hiding the keyboard.** The keyboard is plugged in, but your account may not open it yet. Click **Copy command**, run the command once in a terminal, and Eclipse connects by itself. The Arch package does this for you.
+On Linux the window may say **Linux is hiding the keyboard.** The keyboard is plugged in, but your account may not open it yet. Click **Copy command**, run the command once in a terminal, and Eclipse connects by itself. The packages do this for you.
 
 If Eclipse cannot reach USB devices at all, it says so and shows the reason. Quit Eclipse and open it again; if that does not help, restart the computer.
 

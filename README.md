@@ -2,7 +2,7 @@
 
 <img src="docs/user/icon.png" width="112" alt="Eclipse app icon: a solar eclipse on a black keycap">
 
-# Eclipse: Dark Project keyboard software for Mac
+# Eclipse: Dark Project keyboard software for Mac and Linux
 
 Remap keys, set the RGB lighting and give each computer its own profile.<br>
 A native app for the Onionite V2 and the Fuji 87 ANSI UA that keeps your keys and lighting on the keyboard itself.
@@ -11,7 +11,7 @@ A native app for the Onionite V2 and the Fuji 87 ANSI UA that keeps your keys an
 [![CI](https://img.shields.io/github/actions/workflow/status/patryksztuczka/eclipse/ci.yml?branch=master&style=flat-square&label=CI)](https://github.com/patryksztuczka/eclipse/actions/workflows/ci.yml)
 ![macOS 13 or later](https://img.shields.io/badge/macOS-13%2B-111111?style=flat-square)
 
-**[Download for macOS](https://github.com/patryksztuczka/eclipse/releases/latest)** · [User guide](docs/user/eclipse.md) · [Supported keyboards](#supported-keyboards)
+**[Download for macOS or Linux](https://github.com/patryksztuczka/eclipse/releases/latest)** · [User guide](docs/user/eclipse.md) · [Supported keyboards](#supported-keyboards)
 
 </div>
 
@@ -57,7 +57,13 @@ Eclipse updates itself from GitHub Releases. There is no Windows download yet: t
 
 ### Linux (early)
 
-Eclipse has been used on Arch Linux with a Fuji 87 ANSI UA. There is no package yet. You [build it from source](#build-from-source), and your account needs a udev rule to open the keyboard. Easier setup is being worked on in [#17](https://github.com/patryksztuczka/eclipse/issues/17).
+Download from the [latest release](https://github.com/patryksztuczka/eclipse/releases/latest). The packages are for x86_64 with glibc 2.35 or later. They add `eclipse-panel` to the app launcher and a udev rule that lets your account open the keyboard.
+
+- **Ubuntu 22.04 or later, Debian 12 or later.** `sudo apt install ./eclipse-panel_*_amd64.deb`
+- **Arch Linux.** `sudo pacman -U eclipse-panel-*-x86_64.pkg.tar.zst`. To build it yourself, run `makepkg -si` in [`packaging/arch`](packaging/arch).
+- **Anything else.** Run `sudo tar -xzf eclipse-panel-*-linux-x86_64.tar.gz -C / --no-same-owner --no-overwrite-dir`, then `sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw`.
+
+Linux builds do not update themselves. So far one person has used Eclipse on Linux, on Arch with a Fuji 87 ANSI UA, so [tell us](https://github.com/patryksztuczka/eclipse/issues/new) how it goes on yours.
 
 ## Supported keyboards
 

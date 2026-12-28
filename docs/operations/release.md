@@ -1,6 +1,6 @@
 # Release
 
-A release is a signed, notarized and stapled `Eclipse-<version>.dmg` with one universal binary for Apple silicon and Intel Macs, attached to a GitHub Release with its SHA-256. Next to it go `Eclipse-<version>.zip`, the same app for the in-app updater, and `latest.json`, the signed manifest the updater reads ([root ADR 0005](../internals/system/adr/0005-update-in-place-from-signed-github-releases.md)). Windows builds are not released yet.
+A release is a signed, notarized and stapled `Eclipse-<version>.dmg` with one universal binary for Apple silicon and Intel Macs, attached to a GitHub Release with its SHA-256. Next to it go `Eclipse-<version>.zip`, the same app for the in-app updater, and `latest.json`, the signed manifest the updater reads ([root ADR 0005](../internals/system/adr/0005-update-in-place-from-signed-github-releases.md)). For Linux on x86_64 there are `eclipse-panel_<version>_amd64.deb`, `eclipse-panel-<version>-1-x86_64.pkg.tar.zst` for Arch and `eclipse-panel-<version>-linux-x86_64.tar.gz`, each with its SHA-256. Windows builds are not released yet.
 
 ## Cutting a release
 
@@ -12,11 +12,23 @@ A release is a signed, notarized and stapled `Eclipse-<version>.dmg` with one un
    git push origin v0.1.0
    ```
 
-3. `.github/workflows/release.yml` runs on the tag. It refuses a tag that does not match the workspace version, runs `cargo xtask release` on a macOS runner and creates the GitHub Release with generated notes. Notarization usually takes minutes, but the account's first submission took 71, so the job allows 150. Edit the notes on GitHub afterwards if they need more than the commit list.
+3. `.github/workflows/release.yml` runs on the tag. It refuses a tag that does not match the workspace version, runs `cargo xtask release` on a macOS runner and `cargo xtask bundle` on an Ubuntu one, and creates the GitHub Release with generated notes when both succeed. Notarization usually takes minutes, but the account's first submission took 71, so the job allows 150. Edit the notes on GitHub afterwards if they need more than the commit list.
 
 The release stays a draft until every file is uploaded, so the updater never finds a `latest.json` whose zip is missing.
 
 A failed run leaves no release. Fix the cause, delete the tag (`git push origin :v0.1.0` and `git tag -d v0.1.0`), tag the fixed commit and push again. Never do that to a release that was published: installed apps remember the hash each version had and refuse a rebuilt one, so a fix to a published release ships as the next version.
+
+## The Linux packages
+
+The Linux job builds on Ubuntu 22.04, so the program runs on glibc 2.35 or later. `packaging/arch/package.sh` packs the same program for Arch in an Arch container. The job installs both packages and checks that each opens its window before the release goes out. The job has no signing secrets.
+
+Linux has no counterpart to notarization. The publish job signs a GitHub attestation instead, which ties each package to this repository, the workflow and the commit:
+
+```sh
+gh attestation verify eclipse-panel_0.2.0_amd64.deb --repo patryksztuczka/eclipse
+```
+
+The Linux app does not update itself. A user installs the next package by hand.
 
 ## What `cargo xtask release` does
 
