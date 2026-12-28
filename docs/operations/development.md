@@ -10,7 +10,7 @@ Run `cargo xtask setup` once per clone to install the Git hooks: `commit-msg` ch
 
 `cargo run -p eclipse` opens the panel and puts an icon in the menu bar (the notification area on Windows). Closing the window keeps the app in the menu bar; Quit in its menu, or ⌘Q, ends it. `--background` starts without a window.
 
-The app keeps its settings and the first backup of each keyboard in the platform's settings folder: `~/Library/Application Support/dev.eclipse-panel.app/` on macOS. The Profiles tab shows the backup folder on every platform. A backup is the list of replies in the fixture format, one `name hex` line each.
+The app keeps its settings and the first backup of each keyboard in the platform's settings folder: `~/Library/Application Support/dev.eclipse-panel.app/` on macOS. **Settings** shows the backup folder on every platform. A backup is the list of replies in the fixture format, one `name hex` line each.
 
 Errors go to `eclipse.log` in the same folder, one line each with a UTC timestamp. Past 1 MB the app renames it to `eclipse.old.log` and starts a new one. Headless runs (`--snap`, `--tree` and the other scene flags) write no log.
 
@@ -26,4 +26,4 @@ Errors go to `eclipse.log` in the same folder, one line each with a UTC timestam
 
 ## The keyboard is not found
 
-The header says "Looking for the keyboard…" until a device with vendor `0x342d` and product `0xe40f` or `0xe410` shows its `0xFF01` collection. Only the USB cable connection has been tried. If the vendor's web panel is open in a browser, close it, since it holds the same interface.
+The window says "Your keyboard is in the dark." and "SEARCHING USB" until a device with vendor `0x342d` and product `0xe40f` or `0xe410` shows its `0xFF01` collection. Only the USB cable connection has been tried. If the vendor's web panel is open in a browser, close it, since it holds the same interface.
